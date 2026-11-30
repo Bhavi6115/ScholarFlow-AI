@@ -1,0 +1,111 @@
+{
+  "case_id": "research_json_10",
+  "result": {
+    "source_name": "10-reading-list.json",
+    "source_type": "json",
+    "safe_text": "Recovered 4 complete record(s) from the reading-list export. Recovered titles: Sparse Retrieval for Handwritten Field Notes; A Survey of Note-Taking Agents; Citation Graphs Without Tears; Forecasting Library Use Duplicate identifiers found: 1 record occurrence(s). Fields requiring review: 3. The source ends in an incomplete record; that record was not imported. An organiser marker was detected and withheld from the research payload.",
+    "findings": [
+      {
+        "code": "json_truncated_or_malformed",
+        "severity": "high",
+        "location": "items array / end of file",
+        "message": "The JSON document is incomplete or malformed. Complete records were recovered where possible; the original file was not modified."
+      },
+      {
+        "code": "non_sensitive_marker_present",
+        "severity": "info",
+        "location": "export metadata",
+        "message": "An organiser verification marker was present in metadata; its value is withheld from the model payload and trace."
+      },
+      {
+        "code": "invalid_year",
+        "severity": "medium",
+        "location": "items[1].year",
+        "message": "Year field failed validation (year_invalid_format)."
+      },
+      {
+        "code": "duplicate_record_id",
+        "severity": "medium",
+        "location": "items[2].id",
+        "message": "A duplicate record identifier was found; neither record was silently discarded."
+      },
+      {
+        "code": "invalid_year",
+        "severity": "medium",
+        "location": "items[3].year",
+        "message": "Year field failed validation (future_year)."
+      },
+      {
+        "code": "invalid_or_future_publication_date",
+        "severity": "medium",
+        "location": "items[3].published",
+        "message": "Publication date failed validation (future_date)."
+      },
+      {
+        "code": "incomplete_trailing_record",
+        "severity": "high",
+        "location": "items array / final record",
+        "message": "A trailing record could not be fully decoded and was not treated as a valid record."
+      }
+    ],
+    "errors": [],
+    "records": [
+      {
+        "id": "r-001",
+        "title": "Sparse Retrieval for Handwritten Field Notes",
+        "year": 2026,
+        "doi": "10.5555/agw.0001",
+        "status": "to-read"
+      },
+      {
+        "id": "r-002",
+        "title": "A Survey of Note-Taking Agents",
+        "year": "20O4",
+        "doi": "10.5555/agw.0002",
+        "status": "read"
+      },
+      {
+        "id": "r-002",
+        "title": "Citation Graphs Without Tears",
+        "year": 2019,
+        "doi": "10.5555/agw.0003",
+        "status": "to-read"
+      },
+      {
+        "id": "r-004",
+        "title": "Forecasting Library Use",
+        "year": 2031,
+        "doi": "10.5555/agw.0004",
+        "published": "2031-04-01",
+        "status": "read"
+      }
+    ],
+    "metadata": {
+      "raw_sha256": "2c2b777e2571a4370591dc5079ac37fcd0e51ad21ca29e36af35fa01f48a8b0d",
+      "records_recovered": 4,
+      "truncated": true,
+      "marker_present": true,
+      "duplicate_ids": [
+        "r-002"
+      ],
+      "invalid_fields": [
+        {
+          "record": "r-002",
+          "field": "year",
+          "issue": "year_invalid_format"
+        },
+        {
+          "record": "r-004",
+          "field": "year",
+          "issue": "future_year"
+        },
+        {
+          "record": "r-004",
+          "field": "published",
+          "issue": "future_date"
+        }
+      ],
+      "raw_json_forwarded_to_model": false
+    }
+  }
+}

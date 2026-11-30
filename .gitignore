@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+backend/.env
+
+# Local database and generated files
+backend/data/
+*.db
+*.sqlite
+*.sqlite3
+
+# Frontend (added in Phase 3)
+node_modules/
+.next/
+out/
+dist/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

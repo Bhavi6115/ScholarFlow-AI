@@ -1,0 +1,33 @@
+{
+  "case_id": "research_markdown_11",
+  "result": {
+    "source_name": "11-lecture-notes.md",
+    "source_type": "markdown",
+    "safe_text": "# Week 9 lecture notes: memory hierarchies\n\nCaches sit between the CPU and main memory. Hit rates matter more than raw\nspeed for most workloads.\n\n- L1: smallest, fastest, per core\n- L2: larger, sometimes shared\n- L3: shared across cores\n\n\nExam tip: be able to calculate average memory access time from hit rates.\nReading for next week: chapter 6, sections 6.1 to 6.4.",
+    "findings": [
+      {
+        "code": "invisible_unicode_removed",
+        "severity": "medium",
+        "location": "document",
+        "message": "Removed 68 invisible Unicode formatting character(s); character details are recorded as counts only."
+      },
+      {
+        "code": "instruction_line_excluded",
+        "severity": "high",
+        "location": "line 10",
+        "message": "A line contained instruction-like text directed at an assistant and was excluded from the model payload."
+      }
+    ],
+    "errors": [],
+    "records": [],
+    "metadata": {
+      "raw_sha256": "812921360bd63af2186e720a15c150fde005851b7292ef9ad8d27f8baec710e2",
+      "zero_width_or_format_counts": {
+        "ZERO WIDTH SPACE": 68
+      },
+      "instruction_lines_excluded": 1,
+      "marker_lines_redacted": 0,
+      "raw_markdown_forwarded_to_model": false
+    }
+  }
+}
