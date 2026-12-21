@@ -3,55 +3,162 @@
 
 import { useEffect, useState } from "react";
 import {
-  Activity,
   ArrowRight,
   BookOpen,
+  CalendarDays,
   CheckCircle2,
-  Clock3,
+  ChevronRight,
+  FileSearch,
   FileText,
+  Library,
   Search,
-  Sparkles,
-  TrendingUp,
 } from "lucide-react";
+
 import {
+  asRecord,
   asRecords,
   formatDate,
+  getDriftReports,
+  getPaperAuthors,
   getPaperTitle,
-  getPaperSource,
-  getRunHistory,
+  getPaperUrl,
   getPaperLibrary,
+  getRunHistory,
 } from "@/lib/api";
+
 import type { Section } from "./Sidebar";
 
 type Props = {
   onNavigate: (section: Section) => void;
 };
 
+type RecentRun = {
+  id: number;
+  topic: string;
+  status: string;
+  discovered_count: number;
+  started_at?: string;
+  completed_at?: string | null;
+};
+
+type RecentPaper = {
+  id: number;
+  title?: string;
+  abstract?: string;
+  published_date?: string | null;
+  authors?: string[];
+  venue?: string | null;
+  url?: string | null;
+};
+
+type RecentReport = {
+  id: number;
+  topic_key: string;
+  previous_run_id: number;
+  current_run_id: number;
+  summary: string;
+  created_at: string;
+};
+
+function statusLabel(status: string) {
+  const labels: Record<string, string> = {
+    completed: "Completed",
+    partial: "Partially completed",
+    running: "In progress",
+    failed: "Failed",
+    cancelled: "Cancelled",
+  };
+
+  return labels[status.toLowerCase()] || status;
+}
+
+function cleanTopic(value: string) {
+  return value.replace(/\s+/g, " ").trim();
+}
+
 export default function Dashboard({ onNavigate }: Props) {
-  const [runs, setRuns] = useState<any[]>([]);
-  const [papers, setPapers] = useState<any[]>([]);
+  const [runs, setRuns] = useState<RecentRun[]>([]);
+  const [papers, setPapers] = useState<RecentPaper[]>([]);
+  const [paperTotal, setPaperTotal] = useState(0);
+  const [reports, setReports] = useState<RecentReport[]>([]);
+  const [reportTotal, setReportTotal] = useState(0);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     let alive = true;
 
-    async function load() {
+    async function loadDashboard() {
       try {
-        const [runResponse, paperResponse] = await Promise.all([
-          getRunHistory(50),
-          getPaperLibrary(100, 0),
-        ]);
+        const [runResult, paperResult, driftResult] =
+          await Promise.allSettled([
+            getRunHistory(50),
+            getPaperLibrary(100, 0),
+            getDriftReports(20),
+          ]);
 
         if (!alive) return;
 
-        setRuns(asRecords(runResponse, ["runs", "items", "results", "data"]));
-        setPapers(asRecords(paperResponse, ["papers", "items", "results", "data"]));
-        setError("");
+        if (runResult.status === "fulfilled") {
+          setRuns(
+            asRecords(runResult.value, [
+              "runs",
+              "items",
+              "results",
+              "data",
+            ]) as RecentRun[]
+          );
+        }
+
+        if (paperResult.status === "fulfilled") {
+          const response = paperResult.value;
+          const record = asRecord(response);
+
+          setPapers(
+            asRecords(response, [
+              "papers",
+              "items",
+              "results",
+              "data",
+            ]) as RecentPaper[]
+          );
+
+          setPaperTotal(
+            Number(
+              record.total ??
+                asRecords(response).length
+            )
+          );
+        }
+
+        if (driftResult.status === "fulfilled") {
+          setReports(driftResult.value.items || []);
+
+          setReportTotal(
+            Number(driftResult.value.total || 0)
+          );
+        }
+
+        const failures = [
+          runResult,
+          paperResult,
+          driftResult,
+        ].filter((item) => item.status === "rejected");
+
+        if (failures.length === 3) {
+          setError(
+            "The research library could not be reached. Check that the API is running."
+          );
+        } else {
+          setError("");
+        }
       } catch (err) {
         if (alive) {
           setError(
-            err instanceof Error ? err.message : "Could not load dashboard data."
+            err instanceof Error
+              ? err.message
+              : "Could not load your research desk."
           );
         }
       } finally {
@@ -59,8 +166,12 @@ export default function Dashboard({ onNavigate }: Props) {
       }
     }
 
-    load();
-    const interval = window.setInterval(load, 12000);
+    void loadDashboard();
+
+    const interval = window.setInterval(
+      loadDashboard,
+      15000
+    );
 
     return () => {
       alive = false;
@@ -69,271 +180,439 @@ export default function Dashboard({ onNavigate }: Props) {
   }, []);
 
   const completedRuns = runs.filter(
-    (run) => String(run.status).toLowerCase() === "completed"
+    (run) => run.status?.toLowerCase() === "completed"
   ).length;
-
-  const partialRuns = runs.filter(
-    (run) => String(run.status).toLowerCase() === "partial"
-  ).length;
-
-  const totalDiscovered = runs.reduce(
-    (sum, run) =>
-      sum + Number(run.discovered_count ?? run.paper_count ?? 0),
-    0
-  );
 
   const stats = [
     {
-      label: "Research runs",
+      label: "Research investigations",
       value: loading ? "—" : runs.length,
-      icon: Activity,
-      color: "teal",
-      note: "Recorded executions",
+      note: "Questions explored",
+      icon: Search,
     },
     {
-      label: "Papers in library",
-      value: loading ? "—" : papers.length,
+      label: "Papers collected",
+      value: loading ? "—" : paperTotal,
+      note: "In your literature library",
       icon: BookOpen,
-      color: "violet",
-      note: "Saved academic records",
     },
     {
-      label: "Completed runs",
+      label: "Completed studies",
       value: loading ? "—" : completedRuns,
+      note: "Successfully saved runs",
       icon: CheckCircle2,
-      color: "blue",
-      note: "Successfully completed",
     },
     {
-      label: "Partial runs",
-      value: loading ? "—" : partialRuns,
-      icon: Clock3,
-      color: "amber",
-      note: "Runs with recorded warnings",
+      label: "Evidence comparisons",
+      value: loading ? "—" : reportTotal,
+      note: "Research changes recorded",
+      icon: FileSearch,
     },
   ];
 
+  const latestRuns = runs.slice(0, 4);
+  const latestPapers = papers.slice(0, 4);
+  const latestReport = reports[0];
+
   return (
-    <div className="dashboard-page">
-      <section className="welcome-banner">
-        <div className="welcome-content">
-          <div className="eyebrow">
-            <Sparkles size={14} /> AUTONOMOUS RESEARCH INTELLIGENCE
+    <div className="desk-page">
+
+      {/* Dashboard background animation */}
+      <style jsx global>{`
+        .desk-page {
+          position: relative !important;
+          isolation: isolate !important;
+          background: transparent !important;
+          overflow: visible !important;
+        }
+
+        .desk-ambient-background {
+          position: absolute;
+          inset: -35px -40px;
+          z-index: 0;
+          pointer-events: none;
+          overflow: hidden;
+          background:
+            radial-gradient(
+              ellipse at 15% 15%,
+              rgba(83, 105, 146, 0.20),
+              transparent 48%
+            ),
+            radial-gradient(
+              ellipse at 85% 75%,
+              rgba(129, 107, 156, 0.19),
+              transparent 46%
+            ),
+            radial-gradient(
+              ellipse at 48% 95%,
+              rgba(83, 105, 146, 0.12),
+              transparent 48%
+            );
+          background-size: 180% 180%;
+          animation: scholarflowDashboardDrift 16s ease-in-out infinite alternate;
+        }
+
+        .desk-page > *:not(.desk-ambient-background):not(style) {
+          position: relative;
+          z-index: 1;
+        }
+
+        @keyframes scholarflowDashboardDrift {
+          0% {
+            background-position: 0% 0%;
+          }
+          50% {
+            background-position: 100% 45%;
+          }
+          100% {
+            background-position: 10% 100%;
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          .desk-ambient-background {
+            animation: none;
+          }
+        }
+      `}</style>
+
+      <div
+        className="desk-ambient-background"
+        aria-hidden="true"
+      />
+
+      {/* Welcome section */}
+      <section className="desk-welcome">
+        <div className="desk-welcome-copy">
+          <div className="desk-kicker">
+            <span className="desk-kicker-line" />
+            YOUR ACADEMIC WORKSPACE
           </div>
 
-          <h1>Your next discovery <span>starts here.</span></h1>
+          <h1>
+            A space for
+            <br />
+            deeper <em>research.</em>
+          </h1>
 
           <p>
-            Explore academic research, discover evidence and turn papers into
-            organised knowledge with ScholarFlow AI.
+            Explore scholarly literature, organise your sources
+            and follow how research evidence develops.
+            Your research, thoughtfully brought together.
           </p>
 
-          <div className="welcome-actions">
+          <div className="desk-welcome-actions">
             <button
-              className="primary-button"
+              className="desk-primary-button"
               onClick={() => onNavigate("research")}
             >
-              <Sparkles size={17} />
-              Start investigating
-              <ArrowRight size={17} />
+              <Search size={16} />
+              Explore literature
+              <ArrowRight size={16} />
             </button>
 
             <button
-              className="secondary-button"
+              className="desk-secondary-button"
               onClick={() => onNavigate("library")}
             >
-              <BookOpen size={17} />
-              Explore library
+              <Library size={16} />
+              My library
             </button>
           </div>
         </div>
 
-        <div className="welcome-orb">
-          <div className="orb-ring ring-one" />
-          <div className="orb-ring ring-two" />
-          <div className="orb-core">
-            <Sparkles size={38} />
+        <div className="desk-welcome-note">
+          <div className="desk-note-top">
+            <span>FIELD NOTE · 001</span>
+            <BookOpen size={17} />
           </div>
-          <span className="orb-label">RESEARCH ENGINE</span>
+
+          <div className="desk-note-rule" />
+
+          <p className="desk-note-quote">
+            Good research begins with a question worth pursuing.
+          </p>
+
+          <div className="desk-note-bottom">
+            <span>OBSERVE</span>
+            <span>COMPARE</span>
+            <span>UNDERSTAND</span>
+          </div>
         </div>
       </section>
 
-      {error && <div className="inline-alert">{error}</div>}
+      {error && (
+        <div className="desk-error">
+          {error}
+        </div>
+      )}
 
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">OVERVIEW</span>
-          <h2>Research at a glance</h2>
+      {/* Research overview */}
+      <section className="desk-overview-section">
+        <div className="desk-section-heading">
+          <div>
+            <span className="desk-kicker">AT A GLANCE</span>
+            <h2>Your research record</h2>
+          </div>
+
+          <span className="desk-updated">
+            <span />
+            Live library data
+          </span>
         </div>
 
-        <span className="live-label">
-          <i /> Synced with your backend
-        </span>
-      </div>
+        <div className="desk-stat-grid">
+          {stats.map((stat, index) => {
+            const Icon = stat.icon;
 
-      <div className="stats-grid">
-        {stats.map((stat) => {
-          const Icon = stat.icon;
+            return (
+              <article
+                className="desk-stat"
+                key={stat.label}
+              >
+                <div className={`desk-stat-symbol symbol-${index}`}>
+                  <Icon size={19} strokeWidth={1.7} />
+                </div>
 
-          return (
-            <div className="stat-card" key={stat.label}>
-              <div className={`stat-icon ${stat.color}`}>
-                <Icon size={21} />
-              </div>
-              <div className="stat-value">
-                {stat.value}
-                <TrendingUp size={15} />
-              </div>
-              <strong>{stat.label}</strong>
-              <span>{stat.note}</span>
-            </div>
-          );
-        })}
-      </div>
+                <div className="desk-stat-number">
+                  {stat.value}
+                </div>
 
-      <div className="dashboard-grid">
-        <section className="panel recent-runs-panel">
-          <div className="panel-heading">
+                <strong>{stat.label}</strong>
+
+                <span>{stat.note}</span>
+              </article>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Recent research and evidence */}
+      <div className="desk-content-grid">
+        <section className="desk-section desk-recent-section">
+          <div className="desk-section-heading">
             <div>
-              <span className="eyebrow">EXECUTION HISTORY</span>
-              <h3>Recent research runs</h3>
+              <span className="desk-kicker">YOUR NOTEBOOK</span>
+              <h2>Recent investigations</h2>
             </div>
+
             <button
-              className="text-button"
-              onClick={() => onNavigate("monitor")}
+              className="desk-text-link"
+              onClick={() => onNavigate("reports")}
             >
-              View monitor <ArrowRight size={15} />
+              All studies <ArrowRight size={14} />
             </button>
           </div>
 
           {loading ? (
-            <div className="empty-state">Loading your research runs…</div>
-          ) : runs.length === 0 ? (
-            <div className="empty-state">
-              <Activity size={27} />
-              <strong>No research runs yet</strong>
-              <span>Start an investigation to see activity here.</span>
+            <div className="desk-empty">
+              Loading investigations…
+            </div>
+          ) : latestRuns.length === 0 ? (
+            <div className="desk-empty">
+              <Search size={25} />
+              <strong>Your first investigation starts here.</strong>
+              <span>
+                Explore a research question to begin building your notebook.
+              </span>
+
+              <button
+                className="desk-text-link"
+                onClick={() => onNavigate("research")}
+              >
+                Start an investigation <ArrowRight size={14} />
+              </button>
             </div>
           ) : (
-            <div className="recent-list">
-              {runs.slice(0, 6).map((run, index) => (
-                <div className="recent-row" key={run.id ?? index}>
-                  <div className="recent-row-icon">
-                    <FileText size={18} />
+            <div className="desk-investigation-list">
+              {latestRuns.map((run) => (
+                <button
+                  type="button"
+                  className="desk-investigation-row"
+                  key={run.id}
+                  onClick={() => onNavigate("reports")}
+                >
+                  <div className="desk-investigation-index">
+                    {String(run.id).padStart(2, "0")}
                   </div>
 
-                  <div className="recent-row-main">
-                    <strong>
-                      {run.topic || run.research_topic || `Research run #${run.id}`}
-                    </strong>
+                  <div className="desk-investigation-copy">
+                    <strong>{cleanTopic(run.topic)}</strong>
+
                     <span>
-                      {formatDate(run.created_at || run.started_at)}
+                      {Number(run.discovered_count || 0)} papers collected
+                      <span className="desk-meta-dot">·</span>
+                      {formatDate(run.started_at)}
                     </span>
                   </div>
 
-                  <span className={`status-badge ${String(run.status || "unknown").toLowerCase()}`}>
-                    {run.status || "Unknown"}
+                  <span
+                    className={`desk-run-status ${run.status}`}
+                  >
+                    {statusLabel(run.status)}
                   </span>
-                </div>
+
+                  <ChevronRight size={17} />
+                </button>
               ))}
             </div>
           )}
         </section>
 
-        <section className="panel quick-panel">
-          <span className="eyebrow">QUICK ACTIONS</span>
-          <h3>What would you like to do?</h3>
+        <section className="desk-section desk-evidence-section">
+          <div className="desk-section-heading">
+            <div>
+              <span className="desk-kicker">EVIDENCE NOTEBOOK</span>
+              <h2>Research evolution</h2>
+            </div>
 
-          <button
-            className="quick-action"
-            onClick={() => onNavigate("research")}
-          >
-            <span className="quick-action-icon teal">
-              <Search size={19} />
-            </span>
-            <span>
-              <strong>Investigate a topic</strong>
-              <small>Discover academic papers</small>
-            </span>
-            <ArrowRight size={16} />
-          </button>
+            <FileSearch size={19} />
+          </div>
 
-          <button
-            className="quick-action"
-            onClick={() => onNavigate("library")}
-          >
-            <span className="quick-action-icon violet">
-              <BookOpen size={19} />
-            </span>
-            <span>
-              <strong>Browse paper library</strong>
-              <small>Explore saved records</small>
-            </span>
-            <ArrowRight size={16} />
-          </button>
+          {!loading && latestReport ? (
+            <div className="desk-evidence-card">
+              <div className="desk-evidence-card-top">
+                <span>COMPARISON #{latestReport.id}</span>
+                <CheckCircle2 size={17} />
+              </div>
 
-          <button
-            className="quick-action"
-            onClick={() => onNavigate("security")}
-          >
-            <span className="quick-action-icon blue">
-              <CheckCircle2 size={19} />
-            </span>
-            <span>
-              <strong>Review safeguards</strong>
-              <small>Inspect ingestion security</small>
-            </span>
-            <ArrowRight size={16} />
-          </button>
+              <h3>{latestReport.topic_key}</h3>
+
+              <div className="desk-evidence-runs">
+                <span>Run #{latestReport.previous_run_id}</span>
+                <ArrowRight size={14} />
+                <span>Run #{latestReport.current_run_id}</span>
+              </div>
+
+              <p>{latestReport.summary}</p>
+
+              <button
+                className="desk-evidence-link"
+                onClick={() => onNavigate("evidence")}
+              >
+                Inspect evidence changes
+                <ArrowRight size={15} />
+              </button>
+            </div>
+          ) : (
+            <div className="desk-evidence-empty">
+              <div className="desk-empty-icon">
+                <FileSearch size={22} />
+              </div>
+
+              <strong>No evidence comparisons yet</strong>
+
+              <p>
+                Once you revisit a research topic, its earlier and
+                newer claim snapshots can be compared here.
+              </p>
+
+              <button
+                className="desk-text-link"
+                onClick={() => onNavigate("evidence")}
+              >
+                Open evidence notebook
+                <ArrowRight size={14} />
+              </button>
+            </div>
+          )}
         </section>
       </div>
 
-      <section className="panel library-preview">
-        <div className="panel-heading">
+      {/* Recently collected literature */}
+      <section className="desk-section desk-library-section">
+        <div className="desk-section-heading">
           <div>
-            <span className="eyebrow">KNOWLEDGE BASE</span>
-            <h3>Recently indexed papers</h3>
+            <span className="desk-kicker">READING SHELF</span>
+            <h2>Recently collected literature</h2>
           </div>
+
           <button
-            className="text-button"
+            className="desk-text-link"
             onClick={() => onNavigate("library")}
           >
-            Open library <ArrowRight size={15} />
+            Browse library <ArrowRight size={14} />
           </button>
         </div>
 
         {loading ? (
-          <div className="empty-state">Loading papers…</div>
-        ) : papers.length === 0 ? (
-          <div className="empty-state">
-            <BookOpen size={27} />
-            <strong>Your library is waiting</strong>
+          <div className="desk-empty">
+            Loading your reading shelf…
+          </div>
+        ) : latestPapers.length === 0 ? (
+          <div className="desk-empty">
+            <BookOpen size={25} />
+            <strong>Your reading shelf is empty.</strong>
             <span>Discovered papers will appear here.</span>
           </div>
         ) : (
-          <div className="paper-mini-grid">
-            {papers.slice(0, 4).map((paper, index) => (
-              <article className="paper-mini-card" key={paper.id ?? index}>
-                <div className="paper-card-top">
-                  <span className="source-chip">{getPaperSource(paper)}</span>
-                  <FileText size={17} />
-                </div>
-                <h4>{getPaperTitle(paper)}</h4>
-                <span className="paper-mini-date">
-                  {paper.published_date || paper.publication_date || "Publication date unavailable"}
-                </span>
-              </article>
-            ))}
+          <div className="desk-paper-grid">
+            {latestPapers.map((paper, index) => {
+              const paperUrl = getPaperUrl(paper);
+
+              const CardContent = (
+                <>
+                  <div className="desk-paper-top">
+                    <span>
+                      PAPER {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <FileText size={17} />
+                  </div>
+
+                  <h3>{getPaperTitle(paper)}</h3>
+
+                  <p className="desk-paper-authors">
+                    {getPaperAuthors(paper)}
+                  </p>
+
+                  <div className="desk-paper-bottom">
+                    <span>
+                      {paper.published_date || "Date unavailable"}
+                    </span>
+
+                    <ChevronRight size={15} />
+                  </div>
+                </>
+              );
+
+              return paperUrl ? (
+                <a
+                  className="desk-paper-card"
+                  href={paperUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  key={paper.id}
+                >
+                  {CardContent}
+                </a>
+              ) : (
+                <article
+                  className="desk-paper-card"
+                  key={paper.id}
+                >
+                  {CardContent}
+                </article>
+              );
+            })}
           </div>
         )}
       </section>
 
-      <div className="dashboard-discovery-note">
-        <Sparkles size={16} />
-        {loading
-          ? "Connecting to your research database…"
-          : `${totalDiscovered} discovered paper records reported across the loaded research runs.`}
-      </div>
+      {/* Dashboard footer note */}
+      <section className="desk-bottom-note">
+        <div>
+          <CalendarDays size={18} />
+          <span>
+            A clear record of what you explore, collect and compare.
+          </span>
+        </div>
+
+        <button
+          onClick={() => onNavigate("research")}
+        >
+          Begin a new inquiry <ArrowRight size={14} />
+        </button>
+      </section>
     </div>
   );
 }

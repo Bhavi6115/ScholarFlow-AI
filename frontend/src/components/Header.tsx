@@ -2,11 +2,9 @@
 "use client";
 
 import {
-  Command,
-  Menu,
   Moon,
+  PanelLeftOpen,
   Plus,
-  Sparkles,
   Sun,
 } from "lucide-react";
 
@@ -28,14 +26,15 @@ export default function Header({
   onNewResearch,
 }: Props) {
   return (
-    <header className="top-header">
+    <header className="top-header desk-header">
       <div className="header-left">
         <button
-          className="icon-button mobile-menu-button"
+          className="icon-button desk-mobile-menu"
           onClick={onMenuToggle}
-          aria-label="Open menu"
+          aria-label="Open navigation"
+          title="Open navigation"
         >
-          <Menu size={20} />
+          <PanelLeftOpen size={19} />
         </button>
 
         <div className="breadcrumb">
@@ -47,29 +46,30 @@ export default function Header({
       </div>
 
       <div className="header-actions">
-        <div className="header-engine-status">
-          <span className="status-pulse" />
-          Gemini + LangGraph
-        </div>
-
         <button
-          className="icon-button theme-button"
+          className="icon-button theme-button desk-theme-button"
           onClick={onThemeToggle}
-          aria-label="Toggle theme"
-          title={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
+          aria-label={`Switch to ${
+            theme === "dark" ? "light" : "dark"
+          } appearance`}
+          title={`Switch to ${
+            theme === "dark" ? "light" : "dark"
+          } appearance`}
         >
-          {theme === "dark" ? <Sun size={19} /> : <Moon size={19} />}
+          {theme === "dark" ? (
+            <Sun size={19} />
+          ) : (
+            <Moon size={19} />
+          )}
         </button>
 
         <button
-          className="primary-button header-new-button"
+          className="desk-header-new"
           onClick={onNewResearch}
         >
           <Plus size={17} />
-          <span>New research</span>
+          <span>New inquiry</span>
         </button>
-
-        <div className="header-avatar">BV</div>
       </div>
     </header>
   );

@@ -1,7 +1,7 @@
 
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
-
+import "./scholarflow-refresh.css";
 export const metadata: Metadata = {
   title: "ScholarFlow AI | Research Intelligence",
   description:

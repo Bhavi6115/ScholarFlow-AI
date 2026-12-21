@@ -8,37 +8,38 @@ import Header from "@/components/Header";
 import Dashboard from "@/components/Dashboard";
 import Research from "@/components/Research";
 import Security from "@/components/Security";
-import Monitor from "@/components/Monitor";
-
-type ResearchTab = "workspace" | "library" | "reports";
+import EvidenceDrift from "@/components/EvidenceDrift";
+import SavedReports from "@/components/SavedReports";
+import PageFooter from "@/components/PageFooter";
+type ResearchTab = "workspace" | "library";
 
 const pageDetails: Record<
   Section,
   { title: string; subtitle: string }
 > = {
   dashboard: {
-    title: "Dashboard",
-    subtitle: "Your research intelligence at a glance.",
+    title: "Research Desk",
+    subtitle: "Your questions, literature and discoveries.",
   },
   research: {
-    title: "Research Workspace",
-    subtitle: "Discover and analyse academic research.",
+    title: "Explore Literature",
+    subtitle: "Investigate a topic and collect academic sources.",
   },
   library: {
-    title: "Research Library",
-    subtitle: "Your organised collection of scholarly work.",
-  },
-  security: {
-    title: "Security Centre",
-    subtitle: "Research document safety and system protection.",
-  },
-  monitor: {
-    title: "Agent Monitor",
-    subtitle: "Observe agent execution and research activity.",
+    title: "My Library",
+    subtitle: "Your organised collection of scholarly literature.",
   },
   reports: {
-    title: "Research Reports",
-    subtitle: "Review your saved research results.",
+    title: "Saved Reports",
+    subtitle: "Browse and export your previous investigations.",
+  },
+  security: {
+    title: "Document Safety",
+    subtitle: "Protection and trust boundaries for research sources.",
+  },
+  evidence: {
+    title: "Evidence History",
+    subtitle: "Explore how claims and source evidence evolve.",
   },
 };
 
@@ -46,7 +47,7 @@ export default function Home() {
   const [active, setActive] = useState<Section>("dashboard");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [theme, setTheme] = useState<"dark" | "light">("light");
 
   useEffect(() => {
     const savedTheme = localStorage.getItem("scholarflow-theme");
@@ -64,20 +65,24 @@ export default function Home() {
   const handleNavigate = (section: Section) => {
     setActive(section);
     setMobileMenu(false);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   };
 
   const researchTab: ResearchTab =
-    active === "library"
-      ? "library"
-      : active === "reports"
-        ? "reports"
-        : "workspace";
+    active === "library" ? "library" : "workspace";
 
   const details = pageDetails[active];
 
   return (
-    <main className={`app-shell ${collapsed ? "sidebar-collapsed" : ""}`}>
+    <main
+      className={`app-shell desk-app-shell ${
+        collapsed ? "sidebar-collapsed" : ""
+      }`}
+    >
       {mobileMenu && (
         <button
           type="button"
@@ -91,46 +96,50 @@ export default function Home() {
         active={active}
         onNavigate={handleNavigate}
         collapsed={collapsed}
-        onToggle={() => setCollapsed((value) => !value)}
+        onToggle={() =>
+          setCollapsed((value) => !value)
+        }
         mobileOpen={mobileMenu}
       />
 
-      <div className="app-main">
+      <div className="app-main desk-app-main">
         <Header
           title={details.title}
           subtitle={details.subtitle}
           theme={theme}
           onThemeToggle={() =>
-            setTheme((value) => value === "dark" ? "light" : "dark")
+            setTheme((value) =>
+              value === "dark" ? "light" : "dark"
+            )
           }
-          onMenuToggle={() => setMobileMenu((value) => !value)}
-          onNewResearch={() => handleNavigate("research")}
+          onMenuToggle={() =>
+            setMobileMenu((value) => !value)
+          }
+          onNewResearch={() =>
+            handleNavigate("research")
+          }
         />
 
-        <div className="page-content" key={active}>
+        <div className="page-content desk-page-content" key={active}>
           {active === "dashboard" && (
             <Dashboard onNavigate={handleNavigate} />
           )}
 
-          {(active === "research" ||
-            active === "library" ||
-            active === "reports") && (
+          {(active === "research" || active === "library") && (
             <Research
               initialTab={researchTab}
               onNavigate={handleNavigate}
             />
           )}
 
+          {active === "reports" && <SavedReports />}
+
           {active === "security" && <Security />}
 
-          {active === "monitor" && <Monitor />}
+          {active === "evidence" && <EvidenceDrift />}
         </div>
 
-        <footer className="app-footer">
-          <span>ScholarFlow AI</span>
-          <span>Autonomous Research Intelligence</span>
-          <span>Phase 1–3</span>
-        </footer>
+     <PageFooter />
       </div>
     </main>
   );

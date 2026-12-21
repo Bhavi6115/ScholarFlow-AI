@@ -14,7 +14,8 @@ export type SectionKey =
   | "library"
   | "security"
   | "monitor"
-  | "reports";
+  | "reports"
+  | "evidence";
 
 export interface ResearchRun {
   id: number;
@@ -99,8 +100,87 @@ export interface AgentResearchRequest {
   sources: SourceName[];
 }
 
-export interface AgentCancelResponse {
+/* Evidence Drift Tracker */
+
+export type DriftType =
+  | "strengthened"
+  | "weakened"
+  | "conflicted"
+  | "new_evidence"
+  | "unchanged"
+  | "insufficient_evidence";
+
+export type ClaimSupportStatus =
+  | "supported"
+  | "challenged"
+  | "mixed"
+  | "unclear";
+
+export interface DriftReportSummary {
+  id: number;
+  topic_key: string;
+  previous_run_id: number;
+  current_run_id: number;
+  summary: string;
+  created_at: string;
+}
+
+export interface DriftReportItem {
+  id: number;
+  report_id: number;
+  previous_claim_snapshot_id: number | null;
+  current_claim_snapshot_id: number | null;
+  previous_claim_text: string;
+  current_claim_text: string;
+  previous_support_status: string | null;
+  current_support_status: string | null;
+  drift_type: DriftType;
+  explanation: string;
+  created_at: string;
+}
+
+export interface DriftReportDetail extends DriftReportSummary {
+  items: DriftReportItem[];
+}
+
+export interface DriftReportsListResponse {
+  total: number;
+  items: DriftReportSummary[];
+}
+
+export interface DriftClaimEvidence {
+  id: number;
+  claim_snapshot_id: number;
+  paper_id: number | null;
+  paper_title: string;
+  paper_url: string | null;
+  paper_doi: string | null;
+  abstract_snapshot: string;
+  evidence_quote: string;
+  stance: "supports" | "contradicts" | "contextual" | "unclear";
+  verified: number | boolean;
+  created_at: string;
+}
+
+export interface DriftClaimSnapshot {
+  id: number;
   run_id: number;
-  cancel_requested: boolean;
-  message: string;
+  topic_key: string;
+  claim_text: string;
+  claim_key: string;
+  support_status: ClaimSupportStatus;
+  confidence: number | null;
+  source_scope: string;
+  created_at: string;
+}
+
+export interface DriftClaimDetail extends DriftClaimSnapshot {
+  evidence: DriftClaimEvidence[];
+}
+
+export interface DriftClaimsListResponse {
+  total: number;
+  limit: number;
+  offset: number;
+  items: DriftClaimSnapshot[];
 }

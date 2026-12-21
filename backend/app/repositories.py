@@ -1,10 +1,12 @@
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
+from enum import Enum
+from pathlib import Path
 from typing import Any
 
+from app.config import settings
 from app.database import get_connection, json_loads
 from app.schemas import PaperOut, ResearchRunOut
-from app.config import settings
 
 
 def utc_now() -> str:
@@ -40,6 +42,42 @@ def _paper_from_row(row: Any) -> PaperOut:
         discovered_at=row["discovered_at"],
         updated_at=row["updated_at"],
     )
+
+
+def _model_to_dict(model: Any) -> dict[str, Any]:
+    """Convert a Pydantic model into JSON-compatible Python values.
+
+    Pydantic v2's default ``model_dump()`` keeps datetime values as datetime
+    objects. Comparison snapshots are persisted as JSON, so use JSON mode to
+    turn dates/timestamps into ISO-8601 strings before serializing.
+    """
+    if hasattr(model, "model_dump"):
+        try:
+            return model.model_dump(mode="json")
+        except TypeError:
+            # Compatibility with model implementations that do not accept mode.
+            return model.model_dump()
+    if hasattr(model, "dict"):
+        return model.dict()
+    return dict(model)
+
+
+def _json_default(value: Any) -> Any:
+    """Safely serialize common typed values in persisted comparison snapshots."""
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Enum):
+        return value.value
+    if isinstance(value, Path):
+        return str(value)
+    if hasattr(value, "model_dump"):
+        try:
+            return value.model_dump(mode="json")
+        except TypeError:
+            return value.model_dump()
+    if hasattr(value, "dict"):
+        return value.dict()
+    raise TypeError(f"Object of type {type(value).__name__} is not JSON serializable")
 
 
 def upsert_paper(paper: dict[str, Any]) -> tuple[int, bool]:
@@ -190,7 +228,6 @@ def list_runs(limit: int) -> list[ResearchRunOut]:
     return results
 
 
-
 def set_run_discovery_counts(run_id: int, discovered_count: int, new_count: int) -> None:
     with get_connection() as connection:
         connection.execute(
@@ -260,6 +297,223 @@ def get_analyses_for_run(run_id: int) -> list[dict[str, Any]]:
         for row in rows
     ]
 
+
+def _paper_analysis_snapshot(connection: Any, paper_id: int) -> dict[str, Any] | None:
+    paper_row = connection.execute(
+        "SELECT * FROM papers WHERE id = ?", (paper_id,)
+    ).fetchone()
+    analysis_row = connection.execute(
+        "SELECT * FROM paper_analyses WHERE paper_id = ?", (paper_id,)
+    ).fetchone()
+
+    if paper_row is None or analysis_row is None:
+        return None
+
+    paper = _model_to_dict(_paper_from_row(paper_row))
+    analysis = {
+        "paper_id": analysis_row["paper_id"],
+        "relevance_score": analysis_row["relevance_score"],
+        "summary": analysis_row["summary"],
+        "methods": analysis_row["methods"],
+        "findings": json_loads(analysis_row["findings_json"], []),
+        "limitations": json_loads(analysis_row["limitations_json"], []),
+        "evidence_strength": analysis_row["evidence_strength"],
+        "confidence_note": analysis_row["confidence_note"],
+        "safety_warning": analysis_row["safety_warning"],
+        "analysis_model": analysis_row["analysis_model"],
+        "analyzed_at": analysis_row["analyzed_at"],
+    }
+    return {"paper": paper, "analysis": analysis}
+
+
+def _comparison_from_row(row: Any) -> dict[str, Any]:
+    first = json_loads(row["first_snapshot_json"], {})
+    second = json_loads(row["second_snapshot_json"], {})
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "first_paper_id": row["first_paper_id"],
+        "second_paper_id": row["second_paper_id"],
+        "first_paper": first.get("paper", {}),
+        "first_analysis": first.get("analysis", {}),
+        "second_paper": second.get("paper", {}),
+        "second_analysis": second.get("analysis", {}),
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def save_paper_comparison(
+    first_paper_id: int,
+    second_paper_id: int,
+    title: str | None = None,
+) -> dict[str, Any]:
+    if first_paper_id == second_paper_id:
+        raise ValueError("Choose two different papers to compare.")
+
+    pair_key = f"{min(first_paper_id, second_paper_id)}:{max(first_paper_id, second_paper_id)}"
+    now = utc_now()
+
+    with get_connection() as connection:
+        existing = connection.execute(
+            "SELECT * FROM saved_paper_comparisons WHERE pair_key = ?",
+            (pair_key,),
+        ).fetchone()
+        if existing is not None:
+            return _comparison_from_row(existing)
+
+        first_snapshot = _paper_analysis_snapshot(connection, first_paper_id)
+        second_snapshot = _paper_analysis_snapshot(connection, second_paper_id)
+
+        if first_snapshot is None:
+            raise LookupError(
+                f"Paper {first_paper_id} does not have an available analysis."
+            )
+        if second_snapshot is None:
+            raise LookupError(
+                f"Paper {second_paper_id} does not have an available analysis."
+            )
+
+        first_title = first_snapshot["paper"].get("title") or "First paper"
+        second_title = second_snapshot["paper"].get("title") or "Second paper"
+        clean_title = " ".join((title or "").split())[:240]
+        comparison_title = clean_title or f"{first_title} vs {second_title}"
+
+        cursor = connection.execute(
+            """INSERT INTO saved_paper_comparisons (
+                pair_key, title, first_paper_id, second_paper_id,
+                first_snapshot_json, second_snapshot_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                pair_key,
+                comparison_title,
+                first_paper_id,
+                second_paper_id,
+                json.dumps(first_snapshot, default=_json_default),
+                json.dumps(second_snapshot, default=_json_default),
+                now,
+                now,
+            ),
+        )
+        comparison_id = int(cursor.lastrowid)
+        row = connection.execute(
+            "SELECT * FROM saved_paper_comparisons WHERE id = ?",
+            (comparison_id,),
+        ).fetchone()
+        return _comparison_from_row(row)
+
+
+def get_saved_paper_comparison(comparison_id: int) -> dict[str, Any] | None:
+    with get_connection() as connection:
+        row = connection.execute(
+            "SELECT * FROM saved_paper_comparisons WHERE id = ?",
+            (comparison_id,),
+        ).fetchone()
+    return _comparison_from_row(row) if row else None
+
+
+def list_saved_paper_comparisons(limit: int = 50) -> list[dict[str, Any]]:
+    safe_limit = max(1, min(int(limit), 100))
+    with get_connection() as connection:
+        rows = connection.execute(
+            """SELECT * FROM saved_paper_comparisons
+               ORDER BY created_at DESC, id DESC LIMIT ?""",
+            (safe_limit,),
+        ).fetchall()
+    return [_comparison_from_row(row) for row in rows]
+
+
+def delete_saved_paper_comparison(comparison_id: int) -> bool:
+    with get_connection() as connection:
+        cursor = connection.execute(
+            "DELETE FROM saved_paper_comparisons WHERE id = ?",
+            (comparison_id,),
+        )
+        return cursor.rowcount > 0
+
+
+def delete_paper_analysis(paper_id: int) -> dict[str, Any] | None:
+    """Delete one paper's analysis and comparisons that depend on that analysis.
+
+    The paper record, run history, and run-to-paper links are deliberately kept.
+    """
+    with get_connection() as connection:
+        analysis = connection.execute(
+            "SELECT id FROM paper_analyses WHERE paper_id = ?",
+            (paper_id,),
+        ).fetchone()
+        if analysis is None:
+            return None
+
+        comparison_count = connection.execute(
+            """SELECT COUNT(*) AS count FROM saved_paper_comparisons
+               WHERE first_paper_id = ? OR second_paper_id = ?""",
+            (paper_id, paper_id),
+        ).fetchone()["count"]
+
+        connection.execute(
+            """DELETE FROM saved_paper_comparisons
+               WHERE first_paper_id = ? OR second_paper_id = ?""",
+            (paper_id, paper_id),
+        )
+        connection.execute(
+            "DELETE FROM paper_analyses WHERE paper_id = ?",
+            (paper_id,),
+        )
+
+        return {
+            "deleted": True,
+            "paper_id": paper_id,
+            "deleted_comparisons": int(comparison_count),
+        }
+
+
+
+def delete_library_paper(paper_id: int) -> dict[str, Any] | None:
+    """Delete a paper from the library and all paper-owned records.
+
+    Research runs are retained. Deleting the paper cascades to its analysis and
+    run_papers links. Drift evidence keeps its text/title snapshot because the
+    database schema uses ON DELETE SET NULL for drift_claim_evidence.paper_id.
+    Saved comparisons referencing this paper are explicitly removed and counted.
+    """
+    with get_connection() as connection:
+        paper = connection.execute(
+            "SELECT id, title FROM papers WHERE id = ?", (paper_id,)
+        ).fetchone()
+        if paper is None:
+            return None
+
+        comparison_count = connection.execute(
+            """SELECT COUNT(*) AS count FROM saved_paper_comparisons
+               WHERE first_paper_id = ? OR second_paper_id = ?""",
+            (paper_id, paper_id),
+        ).fetchone()["count"]
+
+        run_link_count = connection.execute(
+            "SELECT COUNT(*) AS count FROM run_papers WHERE paper_id = ?",
+            (paper_id,),
+        ).fetchone()["count"]
+
+        analysis = connection.execute(
+            "SELECT id FROM paper_analyses WHERE paper_id = ?", (paper_id,)
+        ).fetchone()
+
+        connection.execute(
+            """DELETE FROM saved_paper_comparisons
+               WHERE first_paper_id = ? OR second_paper_id = ?""",
+            (paper_id, paper_id),
+        )
+        connection.execute("DELETE FROM papers WHERE id = ?", (paper_id,))
+
+        return {
+            "deleted": True,
+            "paper_id": paper_id,
+            "title": paper["title"],
+            "deleted_comparisons": int(comparison_count),
+            "removed_run_links": int(run_link_count),
+            "deleted_analysis": analysis is not None,
+        }
 
 def save_research_brief(run_id: int, brief: dict[str, Any]) -> None:
     with get_connection() as connection:

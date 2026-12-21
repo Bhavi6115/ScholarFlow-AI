@@ -1,3 +1,4 @@
+
 from typing import Any, TypedDict
 
 
@@ -18,6 +19,13 @@ class AgentState(TypedDict, total=False):
     discovered_count: int
     new_count: int
     status: str
+
+    # Existing Phase 3 document ingestion state
     research_documents: list[dict[str, Any]]
     ingested_documents: list[dict[str, Any]]
     ingestion_errors: list[str]
+
+    # Evidence Drift Tracker state
+    claim_snapshots: list[dict[str, Any]]
+    drift_report: dict[str, Any] | None
+    previous_run_id: int | None

@@ -1,0 +1,37 @@
+.library-paper-management {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid var(--border-color, rgba(140, 140, 170, 0.18));
+}
+
+.library-delete-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 7px 11px;
+  font-size: 12px;
+}
+
+.library-compare-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 35px;
+  padding: 7px 11px;
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  .library-paper-management {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .library-paper-management > button {
+    flex: 1 1 auto;
+  }
+}
