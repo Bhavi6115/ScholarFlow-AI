@@ -186,6 +186,20 @@ export function getPaperTitle(paper: ApiRecord): string {
 }
 
 export function getPaperSource(paper: ApiRecord): string {
+  const sources = [
+    ...(Array.isArray(paper.sources) ? paper.sources : []),
+    ...(Array.isArray(paper.source_names) ? paper.source_names : []),
+  ].map((source: any) => String(source).toLowerCase());
+
+  if (
+    sources.some(
+      (source) => source.includes("upload")
+    ) ||
+    String(paper.identity_key || "").startsWith("upload:")
+  ) {
+    return "Uploaded";
+  }
+
   return String(
     paper.source ||
       paper.source_name ||
@@ -236,6 +250,8 @@ export function getPaperAbstract(paper: ApiRecord): string {
   );
 }
 
+/* Autonomous Research API */
+
 export async function startAgentRun(payload: {
   topic: string;
   sources: string[];
@@ -272,7 +288,24 @@ export async function cancelAgentRun(runId: string | number) {
   });
 }
 
-/* Saved paper comparisons and analysis deletion */
+/* Uploaded Paper Investigation API */
+
+export async function investigatePaper(paperId: number) {
+  return apiRequest<any>(
+    `/api/v1/papers/${paperId}/investigate`,
+    {
+      method: "POST",
+    }
+  );
+}
+
+export async function getPaperInvestigation(paperId: number) {
+  return apiRequest<any>(
+    `/api/v1/papers/${paperId}/investigation`
+  );
+}
+
+/* Saved Paper Comparisons and Analysis Deletion */
 
 export async function getSavedComparisons(
   limit = 50

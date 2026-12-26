@@ -112,6 +112,15 @@ def init_db() -> None:
             CREATE INDEX IF NOT EXISTS idx_saved_comparisons_created
                 ON saved_paper_comparisons(created_at DESC);
 
+            /* Page text of uploaded PDFs, kept for page-level evidence. */
+            CREATE TABLE IF NOT EXISTS uploaded_pages (
+                paper_id INTEGER NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
+                sha256 TEXT NOT NULL,
+                page_number INTEGER NOT NULL,
+                text TEXT NOT NULL,
+                PRIMARY KEY (paper_id, page_number)
+            );
+
             CREATE TABLE IF NOT EXISTS research_briefs (
                 run_id INTEGER PRIMARY KEY REFERENCES research_runs(id) ON DELETE CASCADE,
                 overview TEXT NOT NULL,

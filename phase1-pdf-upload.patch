@@ -1,0 +1,270 @@
+diff --git a/.gitignore b/.gitignore
+index 60b3ecd..34fa38f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -9,4 +9,6 @@ node_modules/
+ .next/
+ *.db
+ *.sqlite
+-*.sqlite3
+\ No newline at end of file
++*.sqlite3
++# Local database and uploaded PDFs
++backend/data/
+diff --git a/backend/app/database.py b/backend/app/database.py
+index e405e1e..b218ebb 100644
+--- a/backend/app/database.py
++++ b/backend/app/database.py
+@@ -112,6 +112,15 @@ def init_db() -> None:
+             CREATE INDEX IF NOT EXISTS idx_saved_comparisons_created
+                 ON saved_paper_comparisons(created_at DESC);
+ 
++            /* Page text of uploaded PDFs, kept for page-level evidence. */
++            CREATE TABLE IF NOT EXISTS uploaded_pages (
++                paper_id INTEGER NOT NULL REFERENCES papers(id) ON DELETE CASCADE,
++                sha256 TEXT NOT NULL,
++                page_number INTEGER NOT NULL,
++                text TEXT NOT NULL,
++                PRIMARY KEY (paper_id, page_number)
++            );
++
+             CREATE TABLE IF NOT EXISTS research_briefs (
+                 run_id INTEGER PRIMARY KEY REFERENCES research_runs(id) ON DELETE CASCADE,
+                 overview TEXT NOT NULL,
+diff --git a/backend/app/main.py b/backend/app/main.py
+index ca23147..90ccdb0 100644
+--- a/backend/app/main.py
++++ b/backend/app/main.py
+@@ -42,6 +42,7 @@ from app.schemas import (
+ )
+ from app.services.discovery import discover
+ from app.drift.routes import router as drift_router
++from app.uploads.routes import router as upload_router
+ 
+ 
+ class SavedPaperComparisonCreate(BaseModel):
+@@ -80,6 +81,7 @@ app.add_middleware(
+ 
+ # Evidence Drift Tracker API
+ app.include_router(drift_router)
++app.include_router(upload_router)
+ 
+ 
+ def _agent_run_detail(run_id: int) -> AgentRunDetail:
+diff --git a/backend/app/repositories.py b/backend/app/repositories.py
+index d6e0585..9def490 100644
+--- a/backend/app/repositories.py
++++ b/backend/app/repositories.py
+@@ -504,7 +504,13 @@ def delete_library_paper(paper_id: int) -> dict[str, Any] | None:
+                WHERE first_paper_id = ? OR second_paper_id = ?""",
+             (paper_id, paper_id),
+         )
++        upload = connection.execute(
++            "SELECT sha256 FROM uploaded_pages WHERE paper_id = ? LIMIT 1", (paper_id,)
++        ).fetchone()
+         connection.execute("DELETE FROM papers WHERE id = ?", (paper_id,))
++        if upload:
++            stored = Path(settings.database_path).resolve().parent / "uploads"
++            (stored / f"{upload['sha256']}.pdf").unlink(missing_ok=True)
+ 
+         return {
+             "deleted": True,
+diff --git a/backend/app/uploads/__init__.py b/backend/app/uploads/__init__.py
+new file mode 100644
+index 0000000..e69de29
+diff --git a/backend/app/uploads/routes.py b/backend/app/uploads/routes.py
+new file mode 100644
+index 0000000..124f49f
+--- /dev/null
++++ b/backend/app/uploads/routes.py
+@@ -0,0 +1,15 @@
++from typing import Any
++
++from fastapi import APIRouter, File, HTTPException, UploadFile
++
++from app.uploads.service import MAX_PDF_BYTES, UploadError, save_upload
++
++router = APIRouter(prefix="/api/v1/uploads", tags=["uploads"])
++
++
++@router.post("", status_code=201)
++def upload_pdf(file: UploadFile = File(...)) -> dict[str, Any]:
++    try:
++        return save_upload(file.filename or "", file.file.read(MAX_PDF_BYTES + 1))
++    except UploadError as exc:
++        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+diff --git a/backend/app/uploads/service.py b/backend/app/uploads/service.py
+new file mode 100644
+index 0000000..2f19a32
+--- /dev/null
++++ b/backend/app/uploads/service.py
+@@ -0,0 +1,95 @@
++"""PDF upload: validation, page text extraction and storage."""
++import hashlib
++import io
++import re
++from pathlib import Path
++from typing import Any
++
++from pypdf import PdfReader
++
++from app.config import settings
++from app.database import get_connection
++from app.repositories import upsert_paper
++
++MAX_PDF_BYTES = 20 * 1024 * 1024
++MAX_PAGES = 200
++
++
++class UploadError(Exception):
++    def __init__(self, message: str, status_code: int = 422):
++        super().__init__(message)
++        self.status_code = status_code
++
++
++def upload_path(sha256: str) -> Path:
++    return Path(settings.database_path).resolve().parent / "uploads" / f"{sha256}.pdf"
++
++
++def _extract(data: bytes) -> tuple[list[str], str, list[str]]:
++    try:
++        reader = PdfReader(io.BytesIO(data))
++        if reader.is_encrypted:
++            raise UploadError("This PDF is password-protected. Upload an unlocked copy.")
++        if len(reader.pages) > MAX_PAGES:
++            raise UploadError(f"PDF exceeds the {MAX_PAGES}-page limit.", 413)
++        pages = [(page.extract_text() or "").replace("\x00", "").strip() for page in reader.pages]
++        meta = reader.metadata
++        title = ((meta.title if meta else None) or "").strip()
++        author = ((meta.author if meta else None) or "").strip()
++    except UploadError:
++        raise
++    except Exception as exc:
++        raise UploadError("The PDF is damaged or cannot be read.") from exc
++
++    if not pages:
++        raise UploadError("The PDF has no pages.")
++    if sum(len(p) for p in pages) < 50 * len(pages):
++        raise UploadError(
++            "Very little text was found. This looks like a scanned or empty PDF; "
++            "OCR is not supported yet."
++        )
++    separator = r"\s*(?:;|\band\b)\s*" if (";" in author or " and " in author) else r"\s*,\s*"
++    authors = [a for a in re.split(separator, author) if a]
++    return pages, title, authors
++
++
++def _abstract(pages: list[str]) -> str:
++    match = re.search(
++        r"\babstract\b[\s:.\-—]*(.+?)(?=\n\s*(?:1\.?\s+)?(?:introduction|keywords|index terms)\b|$)",
++        "\n".join(pages[:2]),
++        re.IGNORECASE | re.DOTALL,
++    )
++    return " ".join(match.group(1).split())[:3000] if match else ""
++
++
++def save_upload(filename: str, data: bytes) -> dict[str, Any]:
++    if len(data) > MAX_PDF_BYTES:
++        raise UploadError("PDF exceeds the 20 MB size limit.", 413)
++    if not filename.lower().endswith(".pdf") or not data.startswith(b"%PDF-"):
++        raise UploadError("Only PDF files are accepted.", 415)
++
++    pages, title, authors = _extract(data)
++    if not title:
++        first_line = next((l.strip() for l in pages[0].splitlines() if len(l.strip()) > 8), "")
++        title = first_line or Path(filename).stem
++
++    sha256 = hashlib.sha256(data).hexdigest()
++    path = upload_path(sha256)
++    path.parent.mkdir(parents=True, exist_ok=True)
++    path.write_bytes(data)
++
++    paper_id, is_new = upsert_paper({
++        "identity_key": f"upload:{sha256}",
++        "title": title[:500],
++        "authors": authors,
++        "abstract": _abstract(pages),
++        "sources": ["uploaded"],
++    })
++    with get_connection() as connection:
++        connection.executemany(
++            "INSERT OR IGNORE INTO uploaded_pages (paper_id, sha256, page_number, text) "
++            "VALUES (?, ?, ?, ?)",
++            [(paper_id, sha256, number, text) for number, text in enumerate(pages, 1)],
++        )
++    return {"paper_id": paper_id, "title": title[:500], "authors": authors,
++            "page_count": len(pages), "duplicate": not is_new}
+diff --git a/backend/requirements.txt b/backend/requirements.txt
+index f76d351..6f809b7 100644
+--- a/backend/requirements.txt
++++ b/backend/requirements.txt
+@@ -8,3 +8,5 @@ langgraph>=1.0,<2.0
+ langgraph-checkpoint-sqlite>=3.1,<4.0
+ aiosqlite>=0.20,<1.0
+ google-genai>=1.52,<3.0
++pypdf>=5.0,<7.0
++python-multipart>=0.0.9,<1.0
+diff --git a/backend/tests/test_uploads.py b/backend/tests/test_uploads.py
+new file mode 100644
+index 0000000..368efb5
+--- /dev/null
++++ b/backend/tests/test_uploads.py
+@@ -0,0 +1,58 @@
++import pytest
++from fastapi.testclient import TestClient
++
++from app.config import settings
++from app.main import app
++
++
++def make_pdf(text: str) -> bytes:
++    stream = f"BT /F1 12 Tf 40 700 Td ({text}) Tj ET".encode()
++    objects = [
++        b"<< /Type /Catalog /Pages 2 0 R >>",
++        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
++        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R "
++        b"/Resources << /Font << /F1 5 0 R >> >> >>",
++        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
++        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
++    ]
++    pdf, offsets = b"%PDF-1.4\n", []
++    for number, body in enumerate(objects, 1):
++        offsets.append(len(pdf))
++        pdf += b"%d 0 obj\n%s\nendobj\n" % (number, body)
++    xref = len(pdf)
++    pdf += b"xref\n0 6\n0000000000 65535 f \n"
++    pdf += b"".join(b"%010d 00000 n \n" % o for o in offsets)
++    return pdf + b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % xref
++
++
++@pytest.fixture
++def client(tmp_path, monkeypatch):
++    monkeypatch.setattr(settings, "database_path", str(tmp_path / "test.db"))
++    with TestClient(app) as test_client:
++        yield test_client
++
++
++def post(client, name, data):
++    return client.post("/api/v1/uploads", files={"file": (name, data, "application/pdf")})
++
++
++def test_valid_pdf_appears_in_library_and_can_be_deleted(client, tmp_path):
++    data = make_pdf("A study of evidence grounded research agents and their evaluation methods")
++    first = post(client, "paper.pdf", data)
++    assert first.status_code == 201
++    assert post(client, "paper.pdf", data).json()["duplicate"] is True
++    library = client.get("/api/v1/papers").json()
++    assert library["total"] == 1 and library["items"][0]["sources"] == ["uploaded"]
++    client.delete(f"/api/v1/papers/{first.json()['paper_id']}")
++    assert not list((tmp_path / "uploads").glob("*.pdf"))
++
++
++@pytest.mark.parametrize("name,data,status", [
++    ("notes.txt", b"hello", 415),
++    ("broken.pdf", b"%PDF-1.4 garbage", 422),
++    ("scan.pdf", make_pdf("x"), 422),
++    ("big.pdf", b"%PDF-" + b"0" * (20 * 1024 * 1024), 413),
++])
++def test_rejected_files_leave_no_record(client, name, data, status):
++    assert post(client, name, data).status_code == status
++    assert client.get("/api/v1/papers").json()["total"] == 0

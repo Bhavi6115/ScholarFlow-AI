@@ -35,3 +35,41 @@
     flex: 1 1 auto;
   }
 }
+.investigation-result-panel {
+  margin-bottom: 24px;
+}
+
+.investigation-result-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.investigation-result-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border-color, rgba(128, 128, 128, 0.2));
+  border-radius: 14px;
+  background: var(--card-background, transparent);
+}
+
+.investigation-result-card h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.investigation-result-card p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+  opacity: 0.9;
+}
+
+@media (max-width: 700px) {
+  .investigation-result-grid {
+    grid-template-columns: 1fr;
+  }
+}

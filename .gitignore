@@ -10,3 +10,5 @@ node_modules/
 *.db
 *.sqlite
 *.sqlite3
+# Local database and uploaded PDFs
+backend/data/

@@ -8,3 +8,5 @@ langgraph>=1.0,<2.0
 langgraph-checkpoint-sqlite>=3.1,<4.0
 aiosqlite>=0.20,<1.0
 google-genai>=1.52,<3.0
+pypdf>=5.0,<7.0
+python-multipart>=0.0.9,<1.0

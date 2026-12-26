@@ -1,0 +1,255 @@
+
+.pdf-upload-card {
+  width: 100%;
+  padding: 26px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 20px;
+  background: var(--card, #ffffff);
+  color: var(--foreground, #172033);
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.04);
+}
+
+.pdf-upload-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 23px;
+}
+
+.pdf-upload-icon,
+.pdf-file-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: #6475df;
+  background: rgba(99, 102, 241, 0.10);
+  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+}
+
+.pdf-upload-heading h3 {
+  margin: 0 0 5px;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.pdf-upload-heading p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-foreground, #8490a2);
+}
+
+.pdf-dropzone {
+  min-height: 220px;
+  border: 1.5px dashed var(--border, #cbd5e1);
+  border-radius: 16px;
+  background: var(--background, #f9fafc);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 25px 15px;
+  transition: 0.2s ease;
+}
+
+.pdf-dropzone.is-dragging {
+  border-color: #7183ee;
+  background: rgba(99, 102, 241, 0.08);
+  transform: scale(1.005);
+}
+
+.pdf-drop-icon {
+  color: #7183ee;
+  margin-bottom: 12px;
+}
+
+.pdf-dropzone h4 {
+  font-size: 15px;
+  margin: 0 0 6px;
+}
+
+.pdf-dropzone p {
+  font-size: 13px;
+  color: var(--muted-foreground, #8490a2);
+  margin: 0 0 16px;
+}
+
+.pdf-browse-btn {
+  border: 1px solid var(--border, #d8deea);
+  border-radius: 9px;
+  padding: 9px 19px;
+  background: var(--card, white);
+  color: var(--foreground, #27334b);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.pdf-browse-btn:hover {
+  border-color: #7183ee;
+  color: #6475df;
+}
+
+.pdf-file-hint {
+  margin-top: 14px;
+  font-size: 11px;
+  color: var(--muted-foreground, #929baa);
+}
+
+.pdf-selected-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  margin-top: 17px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 12px;
+}
+
+.pdf-file-icon {
+  width: 40px;
+  height: 40px;
+}
+
+.pdf-file-info {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pdf-file-info strong {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pdf-file-info span {
+  font-size: 11px;
+  color: var(--muted-foreground, #8490a2);
+}
+
+.pdf-remove-btn {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #929baa;
+  cursor: pointer;
+}
+
+.pdf-remove-btn:hover {
+  background: rgba(239, 68, 68, 0.09);
+  color: #ef4444;
+}
+
+.pdf-upload-btn {
+  display: flex;
+  width: 100%;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  margin-top: 19px;
+  padding: 13px;
+  border: none;
+  border-radius: 11px;
+  background: #6475df;
+  color: white;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.pdf-upload-btn:hover:not(:disabled) {
+  background: #5264d0;
+  transform: translateY(-1px);
+}
+
+.pdf-upload-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pdf-progress-area {
+  margin-top: 18px;
+}
+
+.pdf-progress-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin-bottom: 8px;
+}
+
+.pdf-progress-track {
+  height: 7px;
+  background: var(--border, #e5e7eb);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.pdf-progress-fill {
+  height: 100%;
+  background: #6475df;
+  border-radius: 20px;
+  transition: width 0.2s ease;
+}
+
+.pdf-feedback {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px;
+  border-radius: 10px;
+  margin-top: 15px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.pdf-success {
+  background: rgba(16, 185, 129, 0.09);
+  color: #059669;
+}
+
+.pdf-error {
+  background: rgba(239, 68, 68, 0.08);
+  color: #dc4545;
+}
+
+.pdf-spinner {
+  animation: pdf-spin 1s linear infinite;
+}
+
+@keyframes pdf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 600px) {
+  .pdf-upload-card {
+    padding: 17px;
+    border-radius: 15px;
+  }
+
+  .pdf-dropzone {
+    min-height: 195px;
+  }
+
+  .pdf-upload-heading h3 {
+    font-size: 15px;
+  }
+
+  .pdf-upload-heading p {
+    font-size: 11px;
+  }
+}

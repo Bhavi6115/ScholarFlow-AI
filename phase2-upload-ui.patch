@@ -1,0 +1,117 @@
+diff --git a/frontend/src/components/Research.tsx b/frontend/src/components/Research.tsx
+index 25b8ab4..47d07dd 100644
+--- a/frontend/src/components/Research.tsx
++++ b/frontend/src/components/Research.tsx
+@@ -21,6 +21,7 @@ import {
+ 
+ import type { Section } from "./Sidebar";
+ import "./ResearchDeletion.css";
++import UploadPaper from "./UploadPaper";
+ import {
+   asRecords,
+   cancelAgentRun,
+@@ -356,6 +357,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
+   function renderWorkspace() {
+     return (
+       <>
++        <UploadPaper />
+         <section className="research-hero-card">
+           <div className="eyebrow"><Sparkles size={14} /> AUTONOMOUS RESEARCH</div>
+           <h2>What would you like to investigate?</h2>
+@@ -545,6 +547,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
+           <button type="button" className="secondary-button" onClick={() => void loadLibrary()} disabled={loadingLibrary}><Activity size={16} /> Refresh</button>
+         </div>
+ 
++        <UploadPaper onUploaded={() => void loadLibrary()} />
+         {(error || notice) && <div className={error ? "inline-alert" : "inline-notice"}>{error || notice}</div>}
+         {loadingLibrary ? (
+           <div className="empty-state"><Loader2 size={25} className="spin" /> Loading your library…</div>
+diff --git a/frontend/src/components/UploadPaper.tsx b/frontend/src/components/UploadPaper.tsx
+new file mode 100644
+index 0000000..e56dec4
+--- /dev/null
++++ b/frontend/src/components/UploadPaper.tsx
+@@ -0,0 +1,69 @@
++"use client";
++
++import { useState } from "react";
++
++const API_BASE = (
++  process.env.NEXT_PUBLIC_API_URL ||
++  process.env.NEXT_PUBLIC_API_BASE_URL ||
++  "http://127.0.0.1:8000"
++).replace(/\/$/, "");
++
++export default function UploadPaper({ onUploaded }: { onUploaded?: () => void }) {
++  const [busy, setBusy] = useState(false);
++  const [message, setMessage] = useState("");
++  const [failed, setFailed] = useState(false);
++
++  async function upload(file?: File) {
++    if (!file || busy) return;
++    setBusy(true);
++    setFailed(false);
++    setMessage(`Uploading and extracting “${file.name}”…`);
++    try {
++      const body = new FormData();
++      body.append("file", file);
++      const response = await fetch(`${API_BASE}/api/v1/uploads`, { method: "POST", body });
++      const data = await response.json().catch(() => ({}));
++      if (!response.ok) {
++        throw new Error(typeof data.detail === "string" ? data.detail : "Upload failed.");
++      }
++      const authors = data.authors?.length ? ` by ${data.authors.join(", ")}` : "";
++      setMessage(
++        `${data.duplicate ? "Already in your library" : "Added to your library"}: “${data.title}”${authors} (${data.page_count} pages).`
++      );
++      onUploaded?.();
++    } catch (err) {
++      setFailed(true);
++      setMessage(err instanceof Error ? err.message : "Upload failed.");
++    } finally {
++      setBusy(false);
++    }
++  }
++
++  return (
++    <section
++      className="panel"
++      style={{ padding: 24, marginBottom: 20, borderStyle: "dashed", textAlign: "center" }}
++      onDragOver={(event) => event.preventDefault()}
++      onDrop={(event) => {
++        event.preventDefault();
++        void upload(event.dataTransfer.files[0]);
++      }}
++    >
++      <h3>Upload a paper</h3>
++      <p>Drag a PDF here or browse (up to 20 MB).</p>
++      <input
++        type="file"
++        accept="application/pdf,.pdf"
++        aria-label="Choose a PDF to upload"
++        disabled={busy}
++        onChange={(event) => {
++          void upload(event.target.files?.[0]);
++          event.target.value = "";
++        }}
++      />
++      {message && (
++        <div role="status" className={failed ? "inline-alert" : "inline-notice"}>{message}</div>
++      )}
++    </section>
++  );
++}
+diff --git a/frontend/src/lib/api.ts b/frontend/src/lib/api.ts
+index ef7444d..df076fb 100644
+--- a/frontend/src/lib/api.ts
++++ b/frontend/src/lib/api.ts
+@@ -186,6 +186,9 @@ export function getPaperTitle(paper: ApiRecord): string {
+ }
+ 
+ export function getPaperSource(paper: ApiRecord): string {
++  if (Array.isArray(paper.sources) && paper.sources.includes("uploaded")) {
++    return "Uploaded";
++  }
+   return String(
+     paper.source ||
+       paper.source_name ||

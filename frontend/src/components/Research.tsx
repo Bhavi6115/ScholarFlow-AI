@@ -4,12 +4,15 @@ import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Activity,
+  ArrowLeftRight,
   ArrowRight,
   BookOpen,
   Check,
   CheckCircle2,
   ExternalLink,
+  FileSearch,
   FileText,
+  Eye,
   Loader2,
   Pause,
   Search,
@@ -18,9 +21,10 @@ import {
   X,
 } from "lucide-react";
 
-
 import type { Section } from "./Sidebar";
 import "./ResearchDeletion.css";
+import "./ResearchWorkspace.css";
+import UploadPaper from "./PdfUpload";
 import {
   asRecords,
   cancelAgentRun,
@@ -128,6 +132,175 @@ async function requestDelete(path: string): Promise<void> {
   }
 }
 
+function isUploadedPaper(paper: AnyRecord): boolean {
+  const values = [
+    paper.source,
+    paper.source_name,
+    paper.provider,
+    paper.identity_key,
+    paper.document_type,
+    paper.file_type,
+    ...(Array.isArray(paper.sources) ? paper.sources : []),
+    ...(Array.isArray(paper.source_names) ? paper.source_names : []),
+    paper.source_names_json,
+  ];
+  return Boolean(
+    paper.is_uploaded ||
+    paper.uploaded_document_id ||
+    values.some((value) => String(value || "").toLowerCase().includes("upload"))
+  );
+}
+
+async function requestJson<T = AnyRecord>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(`${API_BASE}${path}`, {
+    ...init,
+    headers: {
+      Accept: "application/json",
+      ...(init?.headers || {}),
+    },
+  });
+
+  const body = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = body?.detail || body?.message || `Request failed (${response.status}).`;
+    throw new Error(String(message));
+  }
+  return body as T;
+}
+
+function unwrapInvestigation(value: AnyRecord): AnyRecord {
+  const candidates = [value?.investigation, value?.analysis, value?.result, value?.data];
+  const nested = candidates.find((item) => item && typeof item === "object" && !Array.isArray(item));
+  return (nested as AnyRecord | undefined) || value || {};
+}
+
+function humanizeKey(value: string): string {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/^\w/, (letter) => letter.toUpperCase());
+}
+
+type StructuredResearchValueProps = { value: unknown };
+
+function EvidenceCard({ item, index }: { item: AnyRecord; index: number }) {
+  const location = item.location || item.page || item.section || item.source_location;
+  const quote = item.quote || item.excerpt || item.text || item.evidence;
+  const source = item.source || item.title || item.name;
+  const url = typeof item.url === "string" && item.url.startsWith("http") ? item.url : null;
+
+  return (
+    <article className="workspace-evidence-card" key={`${String(location || source || "evidence")}-${index}`}>
+      <div className="workspace-evidence-card-top">
+        <span className="workspace-evidence-index">Evidence {index + 1}</span>
+        {location && <span className="workspace-evidence-location">{String(location)}</span>}
+      </div>
+      {source && <strong className="workspace-evidence-source">{String(source)}</strong>}
+      {quote && <blockquote>{String(quote)}</blockquote>}
+      {url && <a href={url} target="_blank" rel="noreferrer" className="workspace-evidence-link">Open source <ExternalLink size={13} /></a>}
+      {!quote && !source && !location && <StructuredResearchRecord item={item} />}
+    </article>
+  );
+}
+
+function StructuredResearchRecord({ item }: { item: AnyRecord }) {
+  const statement = item.statement || item.claim || item.finding || item.title || item.question || item.text;
+  const evidence = item.evidence || item.evidence_refs || item.references || item.citations || item.sources;
+  const excluded = new Set(["statement", "claim", "finding", "title", "question", "text", "evidence", "evidence_refs", "references", "citations", "sources"]);
+  const details = Object.entries(item).filter(([key, value]) => !excluded.has(key) && value !== undefined && value !== null && value !== "");
+  const evidenceItems = Array.isArray(evidence) ? evidence : evidence ? [evidence] : [];
+
+  return (
+    <article className="workspace-value-record">
+      {statement && <p className="workspace-value-statement">{String(statement)}</p>}
+      {details.length > 0 && (
+        <div className="workspace-value-details">
+          {details.map(([key, value]) => (
+            <div className="workspace-value-detail" key={key}>
+              <strong>{humanizeKey(key)}</strong>
+              <StructuredResearchValue value={value} />
+            </div>
+          ))}
+        </div>
+      )}
+      {evidenceItems.length > 0 && (
+        <div className="workspace-evidence-group">
+          <span className="workspace-evidence-heading">Supporting evidence</span>
+          <div className="workspace-evidence-list">
+            {evidenceItems.map((entry, index) => (
+              entry && typeof entry === "object" && !Array.isArray(entry)
+                ? <EvidenceCard item={entry as AnyRecord} index={index} key={index} />
+                : <div className="workspace-evidence-card" key={index}><span className="workspace-evidence-index">Evidence {index + 1}</span><p>{String(entry)}</p></div>
+            ))}
+          </div>
+        </div>
+      )}
+      {!statement && details.length === 0 && evidenceItems.length === 0 && <StructuredResearchValue value={Object.values(item)} />}
+    </article>
+  );
+}
+
+function StructuredResearchValue({ value }: StructuredResearchValueProps) {
+  if (value === null || value === undefined || value === "") {
+    return <p className="workspace-value-empty">Not included in this investigation.</p>;
+  }
+  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return <p className="workspace-value-text">{String(value)}</p>;
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <p className="workspace-value-empty">No items were returned.</p>;
+    return (
+      <div className="workspace-value-list">
+        {value.map((entry, index) => (
+          entry && typeof entry === "object" && !Array.isArray(entry)
+            ? <StructuredResearchRecord item={entry as AnyRecord} key={index} />
+            : <div className="workspace-value-bullet" key={index}><span>•</span><p>{String(entry)}</p></div>
+        ))}
+      </div>
+    );
+  }
+  if (typeof value === "object") {
+    return <StructuredResearchRecord item={value as AnyRecord} />;
+  }
+  return <p className="workspace-value-text">{String(value)}</p>;
+}
+
+function normaliseFieldKey(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]/g, "");
+}
+
+function findInvestigationField(data: AnyRecord, aliases: string[]): unknown {
+  const sources = [
+    data,
+    data?.sections,
+    data?.findings,
+    data?.research,
+    data?.results,
+  ].filter((value) => value && typeof value === "object" && !Array.isArray(value)) as AnyRecord[];
+  const wanted = new Set(aliases.map(normaliseFieldKey));
+
+  for (const source of sources) {
+    const matchedKey = Object.keys(source).find((key) => wanted.has(normaliseFieldKey(key)));
+    if (matchedKey && source[matchedKey] !== undefined && source[matchedKey] !== null && source[matchedKey] !== "") {
+      return source[matchedKey];
+    }
+  }
+  return undefined;
+}
+
+const investigationSections = [
+  { key: "objective", label: "Research objective", aliases: ["research_objective", "objective", "aim", "purpose"] },
+  { key: "questions", label: "Research questions", aliases: ["research_questions", "questions", "research_question"] },
+  { key: "methodology", label: "Methodology", aliases: ["methodology", "methods", "approach", "research_method"] },
+  { key: "dataset", label: "Dataset and materials", aliases: ["dataset", "datasets", "data", "materials", "dataset_and_materials"] },
+  { key: "findings", label: "Key findings and results", aliases: ["key_findings", "findings", "results", "main_results", "key_findings_and_results"] },
+  { key: "contribution", label: "Research contribution", aliases: ["contribution", "novelty", "originality", "contributions", "research_contribution"] },
+  { key: "limitations", label: "Limitations", aliases: ["limitations", "weaknesses", "constraints", "threats_to_validity"] },
+  { key: "evidence", label: "Evidence and references", aliases: ["evidence", "evidence_references", "references", "citations", "supporting_evidence"] },
+];
+
 function removeSavedComparisonsForPaper(paperId: string) {
   if (typeof window === "undefined") return;
   const key = "scholarflow_saved_paper_comparisons_v1";
@@ -162,6 +335,20 @@ export default function Research({ initialTab, onNavigate }: Props) {
   const [library, setLibrary] = useState<AnyRecord[]>([]);
   const [reports, setReports] = useState<AnyRecord[]>([]);
   const [selectedPaper, setSelectedPaper] = useState<AnyRecord | null>(null);
+  const [investigatingPaperId, setInvestigatingPaperId] = useState<string | null>(null);
+  const [activeInvestigation, setActiveInvestigation] = useState<{ paperId: string; title: string; data: AnyRecord } | null>(null);
+  const [investigationLoadingId, setInvestigationLoadingId] = useState<string | null>(null);
+  const [deletingInvestigationId, setDeletingInvestigationId] = useState<string | null>(null);
+  const [investigatedPaperIds, setInvestigatedPaperIds] = useState<Set<string>>(new Set());
+  const [hiddenWorkspaceUploadIds, setHiddenWorkspaceUploadIds] = useState<Set<string>>(new Set());
+  const [removingWorkspaceUploadId, setRemovingWorkspaceUploadId] = useState<string | null>(null);
+  const [compareFirstId, setCompareFirstId] = useState("");
+  const [compareSecondId, setCompareSecondId] = useState("");
+  const [comparingUploadedPapers, setComparingUploadedPapers] = useState(false);
+  const [uploadedComparison, setUploadedComparison] = useState<{
+    first: { paper: AnyRecord; data: AnyRecord };
+    second: { paper: AnyRecord; data: AnyRecord };
+  } | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
@@ -179,6 +366,10 @@ export default function Research({ initialTab, onNavigate }: Props) {
     if (isTerminalStatus(runStatus)) return runStatus === "completed" ? 100 : Math.round((completed / stages.length) * 100);
     return Math.min(94, Math.round(((completed + (hasRunning ? 0.5 : 0)) / stages.length) * 100));
   }, [events, runStatus]);
+
+  function getWorkspaceUploadedPapers() {
+    return library.filter(isUploadedPaper).filter((paper) => !hiddenWorkspaceUploadIds.has(recordId(paper)));
+  }
 
   function changeTab(next: ResearchTab) {
     setTab(next);
@@ -198,7 +389,35 @@ export default function Research({ initialTab, onNavigate }: Props) {
     setError("");
     try {
       const response = await getPaperLibrary(100, 0);
-      setLibrary(asRecords(response, ["papers", "items", "results", "data"]));
+      const nextLibrary = asRecords(response, ["papers", "items", "results", "data"]);
+      setLibrary(nextLibrary);
+      const hiddenResponse = await requestJson<{ hidden_paper_ids: Array<string | number> }>(
+        "/api/v1/workspace/uploads/hidden"
+      );
+      const hiddenIds = new Set((hiddenResponse.hidden_paper_ids || []).map(String));
+      setHiddenWorkspaceUploadIds(hiddenIds);
+      const uploaded = nextLibrary.filter(isUploadedPaper).filter((paper) => !hiddenIds.has(recordId(paper)));
+
+      // Read the persisted status from the backend so the buttons remain
+      // correct after refreshes and do not rely only on component state.
+      const investigationStatuses = await Promise.all(
+        uploaded.map(async (paper) => {
+          const id = recordId(paper);
+          if (!id) return null;
+          const status = await requestJson<{ has_investigation: boolean }>(
+            `/api/v1/papers/${encodeURIComponent(id)}/investigation/status`
+          );
+          return status.has_investigation ? id : null;
+        })
+      );
+      setInvestigatedPaperIds(
+        new Set(investigationStatuses.filter((id): id is string => Boolean(id)))
+      );
+
+      setCompareFirstId((current) => uploaded.some((paper) => recordId(paper) === current) ? current : recordId(uploaded[0] || {}));
+      setCompareSecondId((current) => uploaded.some((paper) => recordId(paper) === current) && current !== recordId(uploaded[0] || {})
+        ? current
+        : recordId(uploaded.find((paper) => recordId(paper) !== recordId(uploaded[0] || {})) || {}));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load papers.");
     } finally {
@@ -217,7 +436,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
   }
 
   useEffect(() => {
-    if (tab === "library") void loadLibrary();
+    if (tab === "workspace" || tab === "library") void loadLibrary();
     if (tab === "reports") void loadReports();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tab]);
@@ -250,6 +469,356 @@ export default function Research({ initialTab, onNavigate }: Props) {
     } finally {
       setDeletingPaperId(null);
     }
+  }
+
+  async function handleRemoveFromWorkspace(paper: AnyRecord) {
+    const id = recordId(paper);
+    if (!id) return;
+    const title = getPaperTitle(paper) || "this document";
+    const confirmed = window.confirm(
+      `Remove "${title}" from this Workspace? The uploaded file and its record in My Library will remain untouched. To permanently delete it, use the separate delete action in My Library.`
+    );
+    if (!confirmed) return;
+
+    setRemovingWorkspaceUploadId(id);
+    setError("");
+    setNotice("");
+    try {
+      await requestJson(`/api/v1/workspace/uploads/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      setHiddenWorkspaceUploadIds((current) => new Set(current).add(id));
+      setActiveInvestigation((current) => current?.paperId === id ? null : current);
+      setUploadedComparison((current) => {
+        if (!current) return null;
+        return recordId(current.first.paper) === id || recordId(current.second.paper) === id ? null : current;
+      });
+      const remainingWorkspacePapers = getWorkspaceUploadedPapers().filter(
+        (item) => recordId(item) !== id
+      );
+      const firstRemainingId = recordId(remainingWorkspacePapers[0] || {});
+      const secondRemainingId = recordId(
+        remainingWorkspacePapers.find((item) => recordId(item) !== firstRemainingId) || {}
+      );
+      setCompareFirstId((current) => current === id ? firstRemainingId : current);
+      setCompareSecondId((current) => current === id ? secondRemainingId : current);
+      setNotice(`"${title}" was removed from Workspace. Its uploaded file and My Library record are unchanged.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not remove this document from Workspace.");
+    } finally {
+      setRemovingWorkspaceUploadId(null);
+    }
+  }
+
+  async function handleUploadCompleted(document?: AnyRecord) {
+    await loadLibrary();
+    setError("");
+    setNotice(`${document?.title || document?.filename || "Your paper"} has been uploaded and added to your research workspace.`);
+  }
+
+  async function handleInvestigatePaper(paper: AnyRecord) {
+    const id = recordId(paper);
+    if (!id) {
+      setError("This uploaded paper does not have a valid paper ID.");
+      return;
+    }
+    if (!isUploadedPaper(paper)) {
+      setError("Full-text investigation is available for papers uploaded to this workspace. Upload the document first.");
+      return;
+    }
+
+    setInvestigatingPaperId(id);
+    setError("");
+    setNotice("");
+    setUploadedComparison(null);
+    try {
+      await requestJson<AnyRecord>(`/api/v1/papers/${encodeURIComponent(id)}/investigate`, {
+        method: "POST",
+      });
+
+      // A completed POST is not treated as saved until the persisted GET works.
+      const savedResponse = await requestJson<AnyRecord>(
+        `/api/v1/papers/${encodeURIComponent(id)}/investigation`
+      );
+      setInvestigatedPaperIds((current) => new Set(current).add(id));
+      setActiveInvestigation({
+        paperId: id,
+        title: getPaperTitle(paper),
+        data: unwrapInvestigation(savedResponse),
+      });
+      setNotice(`Investigation completed for “${getPaperTitle(paper)}”.`);
+      window.setTimeout(() => document.getElementById("workspace-investigation-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not investigate this paper.");
+    } finally {
+      setInvestigatingPaperId(null);
+    }
+  }
+
+  async function handleOpenSavedInvestigation(paper: AnyRecord) {
+    const id = recordId(paper);
+    if (!id) return;
+    setInvestigationLoadingId(id);
+    setError("");
+    setUploadedComparison(null);
+    try {
+      const response = await requestJson<AnyRecord>(`/api/v1/papers/${encodeURIComponent(id)}/investigation`);
+      setInvestigatedPaperIds((current) => new Set(current).add(id));
+      setActiveInvestigation({ paperId: id, title: getPaperTitle(paper), data: unwrapInvestigation(response) });
+      window.setTimeout(() => document.getElementById("workspace-investigation-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No saved investigation was found for this paper.");
+    } finally {
+      setInvestigationLoadingId(null);
+    }
+  }
+
+  async function handleDeletePaperInvestigation(paper: AnyRecord) {
+    const id = recordId(paper);
+    if (!id) return;
+    const title = getPaperTitle(paper) || "this paper";
+    const confirmed = window.confirm(
+      `Delete the saved investigation for "${title}"? The uploaded PDF/DOCX and its Library record will remain available. You can investigate it again later.`
+    );
+    if (!confirmed) return;
+
+    setDeletingInvestigationId(id);
+    setError("");
+    setNotice("");
+    try {
+      const deletion = await requestJson<{ deleted: boolean; already_absent?: boolean }>(
+        `/api/v1/papers/${encodeURIComponent(id)}/investigation`,
+        { method: "DELETE" }
+      );
+
+      // Verify the backend no longer has a saved investigation for this paper.
+      const status = await requestJson<{ has_investigation: boolean }>(
+        `/api/v1/papers/${encodeURIComponent(id)}/investigation/status`
+      );
+      if (status.has_investigation) {
+        throw new Error("The backend still reports a saved investigation. Please restart the backend and try again.");
+      }
+
+      setInvestigatedPaperIds((current) => {
+        const next = new Set(current);
+        next.delete(id);
+        return next;
+      });
+      setActiveInvestigation((current) => current?.paperId === id ? null : current);
+      setUploadedComparison((current) => {
+        if (!current) return null;
+        return recordId(current.first.paper) === id || recordId(current.second.paper) === id ? null : current;
+      });
+      setNotice(
+        deletion.deleted
+          ? `Saved investigation deleted for “${title}”. The uploaded document and Library record are still available.`
+          : `There was no saved investigation for “${title}”. The uploaded document and Library record are still available.`
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete the saved investigation.");
+    } finally {
+      setDeletingInvestigationId(null);
+    }
+  }
+
+  async function handleCompareUploadedPapers() {
+    const uploaded = getWorkspaceUploadedPapers();
+    const firstPaper = uploaded.find((paper) => recordId(paper) === compareFirstId);
+    const secondPaper = uploaded.find((paper) => recordId(paper) === compareSecondId);
+    if (!firstPaper || !secondPaper) {
+      setError("Choose two uploaded papers to compare.");
+      return;
+    }
+    if (compareFirstId === compareSecondId) {
+      setError("Choose two different papers for comparison.");
+      return;
+    }
+
+    setComparingUploadedPapers(true);
+    setError("");
+    setNotice("");
+    try {
+      const [firstResponse, secondResponse] = await Promise.all([
+        requestJson<AnyRecord>(`/api/v1/papers/${encodeURIComponent(compareFirstId)}/investigation`),
+        requestJson<AnyRecord>(`/api/v1/papers/${encodeURIComponent(compareSecondId)}/investigation`),
+      ]);
+      setUploadedComparison({
+        first: { paper: firstPaper, data: unwrapInvestigation(firstResponse) },
+        second: { paper: secondPaper, data: unwrapInvestigation(secondResponse) },
+      });
+      setActiveInvestigation(null);
+      setNotice("Both saved investigations are ready for side-by-side comparison.");
+      window.setTimeout(() => document.getElementById("workspace-comparison-result")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load both investigations. Investigate both papers before comparing.");
+    } finally {
+      setComparingUploadedPapers(false);
+    }
+  }
+
+  function renderWorkspacePaperHub() {
+    const uploaded = getWorkspaceUploadedPapers();
+    return (
+      <section className="panel workspace-paper-hub">
+        <div className="panel-heading workspace-section-heading">
+          <div>
+            <span className="eyebrow">YOUR DOCUMENTS</span>
+            <h2>Investigate and compare papers</h2>
+            <p className="panel-subtitle">Upload a paper, run its full-text investigation, then compare two saved investigations side by side.</p>
+          </div>
+          <span className="count-chip">{uploaded.length} uploaded</span>
+        </div>
+
+        {loadingLibrary ? (
+          <div className="empty-state"><Loader2 size={22} className="spin" /> Loading uploaded papers…</div>
+        ) : uploaded.length === 0 ? (
+          <div className="workspace-empty-uploaded">
+            <div className="workspace-empty-icon"><FileSearch size={23} /></div>
+            <div><strong>Your uploaded papers will appear here</strong><p>Upload a PDF or DOCX above. You can investigate it and compare it with another uploaded paper from this workspace.</p></div>
+          </div>
+        ) : (
+          <div className="workspace-paper-grid">
+            {uploaded.map((paper, index) => {
+              const id = recordId(paper);
+              const isInvestigating = investigatingPaperId === id;
+              const isOpening = investigationLoadingId === id;
+              const hasInvestigation = investigatedPaperIds.has(id);
+              return (
+                <article className="workspace-paper-card" key={id || index}>
+                  <div className="workspace-paper-card-top">
+                    <span className="workspace-file-mark"><FileText size={18} /></span>
+                    <span className="source-chip">UPLOADED DOCUMENT</span>
+                  </div>
+                  <h3>{getPaperTitle(paper)}</h3>
+                  <p>{getPaperAbstract(paper)}</p>
+                  <div className="workspace-paper-meta"><span>{paperDate(paper)}</span><span>Paper ID: {id || "Unavailable"}</span></div>
+                  <div className="workspace-paper-actions">
+                    <button type="button" className="primary-button" onClick={() => void handleInvestigatePaper(paper)} disabled={!id || Boolean(investigatingPaperId)}>
+                      {isInvestigating ? <Loader2 size={16} className="spin" /> : <FileSearch size={16} />}
+                      {isInvestigating ? "Investigating…" : "Investigate paper"}
+                    </button>
+                    <button
+                      type="button"
+                      className="danger-button workspace-remove-upload"
+                      onClick={() => void handleRemoveFromWorkspace(paper)}
+                      disabled={!id || removingWorkspaceUploadId === id}
+                      title="Remove this document from Workspace without deleting it from My Library"
+                    >
+                      {removingWorkspaceUploadId === id ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
+                      {removingWorkspaceUploadId === id ? "Removing…" : "Remove from workspace"}
+                    </button>
+                    {hasInvestigation && (
+                      <>
+                        <button type="button" className="secondary-button" onClick={() => void handleOpenSavedInvestigation(paper)} disabled={!id || Boolean(investigationLoadingId)}>
+                          {isOpening ? <Loader2 size={16} className="spin" /> : <Eye size={16} />}
+                          {isOpening ? "Opening…" : "View analysis"}
+                        </button>
+                        <button type="button" className="danger-button workspace-delete-investigation" onClick={() => void handleDeletePaperInvestigation(paper)} disabled={!id || Boolean(deletingInvestigationId)}>
+                          {deletingInvestigationId === id ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
+                          {deletingInvestigationId === id ? "Deleting analysis…" : "Delete investigation"}
+                        </button>
+                        <button type="button" className="text-button workspace-select-compare" onClick={() => {
+                          setCompareFirstId(id);
+                          setUploadedComparison(null);
+                          document.getElementById("workspace-compare-controls")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                        }}>
+                          <ArrowLeftRight size={15} /> Select to compare
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  function renderInvestigationResult() {
+    if (!activeInvestigation) return null;
+    const data = activeInvestigation.data || {};
+    const summary = findInvestigationField(data, ["summary", "overview", "executive_summary", "abstract_summary", "paper_summary"]);
+    return (
+      <section className="panel workspace-investigation-result" id="workspace-investigation-result">
+        <div className="panel-heading workspace-section-heading">
+          <div><span className="eyebrow">SAVED PAPER INVESTIGATION</span><h2>{activeInvestigation.title}</h2><p className="panel-subtitle">Review the structured findings extracted from the uploaded paper.</p></div>
+          <button type="button" className="icon-button" onClick={() => setActiveInvestigation(null)} aria-label="Close investigation"><X size={18} /></button>
+        </div>
+        {summary !== undefined && <div className="workspace-investigation-summary"><span>Research summary</span><StructuredResearchValue value={summary} /></div>}
+        <div className="workspace-investigation-grid">
+          {investigationSections.map((section) => {
+            const value = findInvestigationField(data, section.aliases);
+            return (
+              <article className="workspace-investigation-section" key={section.key}>
+                <h3>{section.label}</h3>
+                <StructuredResearchValue value={value} />
+              </article>
+            );
+          })}
+        </div>
+        <p className="workspace-investigation-note">AI-generated research support should be checked against the original paper before being cited or relied on.</p>
+      </section>
+    );
+  }
+
+  function renderUploadedComparison() {
+    if (!uploadedComparison) return null;
+    return (
+      <section className="panel workspace-comparison-result" id="workspace-comparison-result">
+        <div className="panel-heading workspace-section-heading">
+          <div><span className="eyebrow">SIDE-BY-SIDE REVIEW</span><h2>Paper comparison</h2><p className="panel-subtitle">Compare the saved investigations. Missing sections are shown as not included rather than guessed.</p></div>
+          <button type="button" className="icon-button" onClick={() => setUploadedComparison(null)} aria-label="Close comparison"><X size={18} /></button>
+        </div>
+        <div className="workspace-comparison-paper-headings">
+          <div><span>Paper 1</span><h3>{getPaperTitle(uploadedComparison.first.paper)}</h3></div>
+          <div><span>Paper 2</span><h3>{getPaperTitle(uploadedComparison.second.paper)}</h3></div>
+        </div>
+        <div className="workspace-comparison-sections">
+          {investigationSections.map((section) => (
+            <div className="workspace-comparison-row" key={section.key}>
+              <h3>{section.label}</h3>
+              <div className="workspace-comparison-columns">
+                <div className="workspace-comparison-cell">
+                  <span className="workspace-comparison-cell-label">Paper 1</span>
+                  <StructuredResearchValue value={findInvestigationField(uploadedComparison.first.data, section.aliases)} />
+                </div>
+                <div className="workspace-comparison-cell">
+                  <span className="workspace-comparison-cell-label">Paper 2</span>
+                  <StructuredResearchValue value={findInvestigationField(uploadedComparison.second.data, section.aliases)} />
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  function renderUploadedCompareControls() {
+    const uploaded = getWorkspaceUploadedPapers();
+    return (
+      <section className="panel workspace-compare-controls" id="workspace-compare-controls">
+        <div className="panel-heading workspace-section-heading">
+          <div><span className="eyebrow">COMPARE EVIDENCE</span><h2>Compare two uploaded papers</h2><p className="panel-subtitle">Both papers must have a saved investigation before they can be compared.</p></div>
+          <ArrowLeftRight size={21} />
+        </div>
+        <div className="workspace-compare-fields">
+          <label><span>First paper</span><select value={compareFirstId} onChange={(event) => { setCompareFirstId(event.target.value); setUploadedComparison(null); }} disabled={uploaded.length < 1}>
+            {uploaded.length === 0 ? <option value="">No uploaded papers</option> : uploaded.map((paper) => <option key={recordId(paper)} value={recordId(paper)}>{getPaperTitle(paper)}</option>)}
+          </select></label>
+          <label><span>Second paper</span><select value={compareSecondId} onChange={(event) => { setCompareSecondId(event.target.value); setUploadedComparison(null); }} disabled={uploaded.length < 2}>
+            {uploaded.length < 2 ? <option value="">Upload another paper</option> : uploaded.map((paper) => <option key={recordId(paper)} value={recordId(paper)}>{getPaperTitle(paper)}</option>)}
+          </select></label>
+          <button type="button" className="primary-button workspace-compare-button" onClick={() => void handleCompareUploadedPapers()} disabled={uploaded.length < 2 || !compareFirstId || !compareSecondId || compareFirstId === compareSecondId || comparingUploadedPapers}>
+            {comparingUploadedPapers ? <Loader2 size={17} className="spin" /> : <ArrowLeftRight size={17} />}
+            {comparingUploadedPapers ? "Loading investigations…" : "Compare papers"}
+          </button>
+        </div>
+        {uploaded.length < 2 && <p className="workspace-compare-hint">Upload at least two papers to enable comparison.</p>}
+      </section>
+    );
   }
 
   async function handleStart(event: FormEvent<HTMLFormElement>) {
@@ -356,6 +925,13 @@ export default function Research({ initialTab, onNavigate }: Props) {
   function renderWorkspace() {
     return (
       <>
+        <div className="research-workspace-stack">
+          <UploadPaper onUploaded={(document) => void handleUploadCompleted(document)} />
+          {renderWorkspacePaperHub()}
+          {renderInvestigationResult()}
+          {renderUploadedCompareControls()}
+          {renderUploadedComparison()}
+        </div>
         <section className="research-hero-card">
           <div className="eyebrow"><Sparkles size={14} /> AUTONOMOUS RESEARCH</div>
           <h2>What would you like to investigate?</h2>

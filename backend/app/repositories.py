@@ -504,7 +504,13 @@ def delete_library_paper(paper_id: int) -> dict[str, Any] | None:
                WHERE first_paper_id = ? OR second_paper_id = ?""",
             (paper_id, paper_id),
         )
+        upload = connection.execute(
+            "SELECT sha256 FROM uploaded_pages WHERE paper_id = ? LIMIT 1", (paper_id,)
+        ).fetchone()
         connection.execute("DELETE FROM papers WHERE id = ?", (paper_id,))
+        if upload:
+            stored = Path(settings.database_path).resolve().parent / "uploads"
+            (stored / f"{upload['sha256']}.pdf").unlink(missing_ok=True)
 
         return {
             "deleted": True,
