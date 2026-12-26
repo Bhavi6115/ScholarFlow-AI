@@ -16,7 +16,7 @@ from app.services.paper_investigation import (
     investigate_uploaded_paper,
     get_paper_investigation as load_saved_paper_investigation,
 )
-
+from app.comparison.routes import router as mixed_comparison_router
 from app.repositories import delete_library_paper
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -163,8 +163,10 @@ async def get_paper_investigation_history(
 # ---------------------------------------------------------
 
 app.include_router(drift_router)
+app.include_router(mixed_comparison_router)
 app.include_router(investigation_router)
 app.include_router(uploaded_investigation_delete_router)
+
 def _agent_run_detail(run_id: int) -> AgentRunDetail:
     run = get_run(run_id)
 

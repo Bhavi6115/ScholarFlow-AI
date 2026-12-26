@@ -25,6 +25,7 @@ import type { Section } from "./Sidebar";
 import "./ResearchDeletion.css";
 import "./ResearchWorkspace.css";
 import UploadPaper from "./PdfUpload";
+import UploadedDiscoveredComparison from "./UploadedDiscoveredComparison";
 import {
   asRecords,
   cancelAgentRun,
@@ -54,6 +55,18 @@ type Props = {
 };
 
 type AnyRecord = Record<string, any>;
+
+const WORKSPACE_HIDDEN_PAPERS_KEY = "scholarflow_workspace_hidden_uploaded_papers_v1";
+
+function readHiddenWorkspacePaperIds(): Set<string> {
+  if (typeof window === "undefined") return new Set<string>();
+  try {
+    const value = JSON.parse(window.localStorage.getItem(WORKSPACE_HIDDEN_PAPERS_KEY) || "[]");
+    return new Set<string>(Array.isArray(value) ? value.map((id) => String(id)) : []);
+  } catch {
+    return new Set<string>();
+  }
+}
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
@@ -340,8 +353,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
   const [investigationLoadingId, setInvestigationLoadingId] = useState<string | null>(null);
   const [deletingInvestigationId, setDeletingInvestigationId] = useState<string | null>(null);
   const [investigatedPaperIds, setInvestigatedPaperIds] = useState<Set<string>>(new Set());
-  const [hiddenWorkspaceUploadIds, setHiddenWorkspaceUploadIds] = useState<Set<string>>(new Set());
-  const [removingWorkspaceUploadId, setRemovingWorkspaceUploadId] = useState<string | null>(null);
+  const [hiddenWorkspacePaperIds, setHiddenWorkspacePaperIds] = useState<Set<string>>(new Set());
   const [compareFirstId, setCompareFirstId] = useState("");
   const [compareSecondId, setCompareSecondId] = useState("");
   const [comparingUploadedPapers, setComparingUploadedPapers] = useState(false);
@@ -367,10 +379,6 @@ export default function Research({ initialTab, onNavigate }: Props) {
     return Math.min(94, Math.round(((completed + (hasRunning ? 0.5 : 0)) / stages.length) * 100));
   }, [events, runStatus]);
 
-  function getWorkspaceUploadedPapers() {
-    return library.filter(isUploadedPaper).filter((paper) => !hiddenWorkspaceUploadIds.has(recordId(paper)));
-  }
-
   function changeTab(next: ResearchTab) {
     setTab(next);
     setError("");
@@ -391,12 +399,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
       const response = await getPaperLibrary(100, 0);
       const nextLibrary = asRecords(response, ["papers", "items", "results", "data"]);
       setLibrary(nextLibrary);
-      const hiddenResponse = await requestJson<{ hidden_paper_ids: Array<string | number> }>(
-        "/api/v1/workspace/uploads/hidden"
-      );
-      const hiddenIds = new Set((hiddenResponse.hidden_paper_ids || []).map(String));
-      setHiddenWorkspaceUploadIds(hiddenIds);
-      const uploaded = nextLibrary.filter(isUploadedPaper).filter((paper) => !hiddenIds.has(recordId(paper)));
+      const uploaded = nextLibrary.filter(isUploadedPaper);
 
       // Read the persisted status from the backend so the buttons remain
       // correct after refreshes and do not rely only on component state.
@@ -436,6 +439,10 @@ export default function Research({ initialTab, onNavigate }: Props) {
   }
 
   useEffect(() => {
+    setHiddenWorkspacePaperIds(readHiddenWorkspacePaperIds());
+  }, []);
+
+  useEffect(() => {
     if (tab === "workspace" || tab === "library") void loadLibrary();
     if (tab === "reports") void loadReports();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -471,43 +478,42 @@ export default function Research({ initialTab, onNavigate }: Props) {
     }
   }
 
-  async function handleRemoveFromWorkspace(paper: AnyRecord) {
+  function handleRemoveFromWorkspace(paper: AnyRecord) {
     const id = recordId(paper);
-    if (!id) return;
+    if (!id) {
+      setError("This uploaded document does not have an identifier, so it cannot be hidden from Workspace safely.");
+      return;
+    }
+
     const title = getPaperTitle(paper) || "this document";
     const confirmed = window.confirm(
-      `Remove "${title}" from this Workspace? The uploaded file and its record in My Library will remain untouched. To permanently delete it, use the separate delete action in My Library.`
+      `Remove "${title}" from Workspace only? The document, saved investigation, and Library record will remain available in Library.`
     );
     if (!confirmed) return;
 
-    setRemovingWorkspaceUploadId(id);
+    setHiddenWorkspacePaperIds((current) => {
+      const next = new Set(current);
+      next.add(id);
+      window.localStorage.setItem(WORKSPACE_HIDDEN_PAPERS_KEY, JSON.stringify([...next]));
+      return next;
+    });
+    setActiveInvestigation((current) => current?.paperId === id ? null : current);
+    setNotice(`“${title}” was removed from Workspace. Its Library record and saved investigation were kept.`);
     setError("");
-    setNotice("");
-    try {
-      await requestJson(`/api/v1/workspace/uploads/${encodeURIComponent(id)}`, {
-        method: "DELETE",
-      });
-      setHiddenWorkspaceUploadIds((current) => new Set(current).add(id));
-      setActiveInvestigation((current) => current?.paperId === id ? null : current);
-      setUploadedComparison((current) => {
-        if (!current) return null;
-        return recordId(current.first.paper) === id || recordId(current.second.paper) === id ? null : current;
-      });
-      const remainingWorkspacePapers = getWorkspaceUploadedPapers().filter(
-        (item) => recordId(item) !== id
-      );
-      const firstRemainingId = recordId(remainingWorkspacePapers[0] || {});
-      const secondRemainingId = recordId(
-        remainingWorkspacePapers.find((item) => recordId(item) !== firstRemainingId) || {}
-      );
-      setCompareFirstId((current) => current === id ? firstRemainingId : current);
-      setCompareSecondId((current) => current === id ? secondRemainingId : current);
-      setNotice(`"${title}" was removed from Workspace. Its uploaded file and My Library record are unchanged.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not remove this document from Workspace.");
-    } finally {
-      setRemovingWorkspaceUploadId(null);
-    }
+  }
+
+  function handleRestoreToWorkspace(paper: AnyRecord) {
+    const id = recordId(paper);
+    if (!id) return;
+
+    setHiddenWorkspacePaperIds((current) => {
+      const next = new Set(current);
+      next.delete(id);
+      window.localStorage.setItem(WORKSPACE_HIDDEN_PAPERS_KEY, JSON.stringify([...next]));
+      return next;
+    });
+    setNotice(`“${getPaperTitle(paper)}” is visible in Workspace again.`);
+    setError("");
   }
 
   async function handleUploadCompleted(document?: AnyRecord) {
@@ -622,7 +628,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
   }
 
   async function handleCompareUploadedPapers() {
-    const uploaded = getWorkspaceUploadedPapers();
+    const uploaded = library.filter(isUploadedPaper);
     const firstPaper = uploaded.find((paper) => recordId(paper) === compareFirstId);
     const secondPaper = uploaded.find((paper) => recordId(paper) === compareSecondId);
     if (!firstPaper || !secondPaper) {
@@ -657,7 +663,8 @@ export default function Research({ initialTab, onNavigate }: Props) {
   }
 
   function renderWorkspacePaperHub() {
-    const uploaded = getWorkspaceUploadedPapers();
+    const allUploaded = library.filter(isUploadedPaper);
+    const uploaded = allUploaded.filter((paper) => !hiddenWorkspacePaperIds.has(recordId(paper)));
     return (
       <section className="panel workspace-paper-hub">
         <div className="panel-heading workspace-section-heading">
@@ -666,7 +673,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
             <h2>Investigate and compare papers</h2>
             <p className="panel-subtitle">Upload a paper, run its full-text investigation, then compare two saved investigations side by side.</p>
           </div>
-          <span className="count-chip">{uploaded.length} uploaded</span>
+          <span className="count-chip">{uploaded.length} visible · {allUploaded.length} in Library</span>
         </div>
 
         {loadingLibrary ? (
@@ -674,7 +681,10 @@ export default function Research({ initialTab, onNavigate }: Props) {
         ) : uploaded.length === 0 ? (
           <div className="workspace-empty-uploaded">
             <div className="workspace-empty-icon"><FileSearch size={23} /></div>
-            <div><strong>Your uploaded papers will appear here</strong><p>Upload a PDF or DOCX above. You can investigate it and compare it with another uploaded paper from this workspace.</p></div>
+            <div>
+              <strong>{allUploaded.length > 0 ? "No uploaded papers are currently shown in Workspace" : "Your uploaded papers will appear here"}</strong>
+              <p>{allUploaded.length > 0 ? "Your documents are still safe in Library. Use Restore to Workspace on a document card to show it here again." : "Upload a PDF or DOCX above. You can investigate it and compare it with another uploaded paper from this workspace."}</p>
+            </div>
           </div>
         ) : (
           <div className="workspace-paper-grid">
@@ -699,13 +709,11 @@ export default function Research({ initialTab, onNavigate }: Props) {
                     </button>
                     <button
                       type="button"
-                      className="danger-button workspace-remove-upload"
-                      onClick={() => void handleRemoveFromWorkspace(paper)}
-                      disabled={!id || removingWorkspaceUploadId === id}
-                      title="Remove this document from Workspace without deleting it from My Library"
+                      className="text-button workspace-remove-from-workspace"
+                      onClick={() => handleRemoveFromWorkspace(paper)}
+                      disabled={!id}
                     >
-                      {removingWorkspaceUploadId === id ? <Loader2 size={15} className="spin" /> : <Trash2 size={15} />}
-                      {removingWorkspaceUploadId === id ? "Removing…" : "Remove from workspace"}
+                      Remove from Workspace
                     </button>
                     {hasInvestigation && (
                       <>
@@ -797,7 +805,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
   }
 
   function renderUploadedCompareControls() {
-    const uploaded = getWorkspaceUploadedPapers();
+    const uploaded = library.filter(isUploadedPaper);
     return (
       <section className="panel workspace-compare-controls" id="workspace-compare-controls">
         <div className="panel-heading workspace-section-heading">
@@ -931,6 +939,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
           {renderInvestigationResult()}
           {renderUploadedCompareControls()}
           {renderUploadedComparison()}
+          <UploadedDiscoveredComparison />
         </div>
         <section className="research-hero-card">
           <div className="eyebrow"><Sparkles size={14} /> AUTONOMOUS RESEARCH</div>
@@ -1139,6 +1148,15 @@ export default function Research({ initialTab, onNavigate }: Props) {
                   <p>{getPaperAbstract(paper)}</p>
                   <div className="library-paper-footer"><span>{paperDate(paper)}</span>{url ? <a href={url} target="_blank" rel="noreferrer">Read source <ExternalLink size={13} /></a> : <button type="button" onClick={() => setSelectedPaper(paper)}>View details</button>}</div>
                   <div className="library-paper-management">
+                    {isUploadedPaper(paper) && hiddenWorkspacePaperIds.has(id) && (
+                      <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={() => handleRestoreToWorkspace(paper)}
+                      >
+                        Restore to Workspace
+                      </button>
+                    )}
                     <button
                       type="button"
                       className="secondary-button library-compare-button"
