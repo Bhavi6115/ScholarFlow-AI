@@ -1,215 +1,316 @@
 # ScholarFlow AI 🔬
+### An AI-Assisted Research Intelligence Workspace
 
-### Autonomous Academic Research Intelligence
+**Discover. Investigate. Compare. Track Evidence.**
 
-**Discover. Analyse. Organise. Research smarter.**
+ScholarFlow AI is an AI-assisted academic research workspace designed to simplify the research lifecycle — from discovering scholarly literature to investigating uploaded research papers, comparing findings and tracking how supporting evidence evolves over time.
 
-ScholarFlow AI is an autonomous AI-powered academic research assistant that simplifies the research process through intelligent paper discovery, AI-assisted analysis, evidence-bounded synthesis and persistent research management.
+Built using **Next.js, FastAPI, LangGraph, Gemini and Supabase**, ScholarFlow brings academic discovery, paper analysis, research comparison and persistent research management into one integrated platform.
 
-Built for the **Agentware 2026 Hackathon — Research & Study Track**, ScholarFlow combines Gemini, LangGraph, OpenAlex, arXiv and a modern Next.js interface to create an integrated research workspace.
+> Built as part of the Agentware 2026 Research & Study Track.
 
 ---
 
 ## ✨ Overview
 
-Academic research often involves searching multiple databases, reviewing papers individually, organising findings and identifying research gaps. These tasks can become repetitive and time-consuming.
+Academic research involves more than finding papers. Researchers need to understand existing literature, investigate individual studies, organise findings, identify differences between approaches and recognise gaps in available evidence.
 
-ScholarFlow AI aims to simplify this workflow through a structured autonomous research agent.
+These activities often require switching between multiple tools and manually organising information.
 
-Users enter a research topic, select academic sources and configure their research preferences. The agent then coordinates a multi-stage workflow to discover relevant scholarly records, analyse available abstracts and prepare an evidence-bounded research brief.
+**ScholarFlow AI aims to bring these activities together in one workspace.**
 
-The platform also maintains research history, saved academic records, execution events and security-aware document ingestion components.
+Users can submit a research question, discover relevant academic literature, analyse available research information, upload their own documents, compare studies and maintain a persistent research record.
 
-## 🚀 Key Features
-
-### 1. Autonomous Research Agent
-
-A multi-stage research workflow orchestrated using LangGraph.
-
-The workflow follows:
-
-`Plan → Discover → Analyse → Synthesise → Persist`
-
-- **Planning:** Gemini creates focused research queries and research questions.
-- **Discovery:** Searches academic metadata using OpenAlex and arXiv.
-- **Analysis:** Generates provisional annotations from available metadata and abstracts.
-- **Synthesis:** Prepares a research brief containing findings, disagreements, research gaps and recommended next steps.
-- **Persistence:** Saves research results and execution information in SQLite.
-
-### 2. Academic Paper Discovery
-
-- Search academic records using OpenAlex and arXiv.
-- Configure the number of results per source.
-- Normalize and merge duplicate paper records.
-- Preserve paper metadata, abstracts, authors, publication dates and source links.
-- Maintain a persistent academic paper library.
-
-### 3. AI-Assisted Paper Analysis
-
-Gemini generates structured annotations for selected papers.
-
-Each annotation can include:
-
-- Relevance score.
-- Paper summary.
-- Research methods.
-- Findings.
-- Limitations.
-- Evidence-strength assessment.
-- Confidence note.
-- Safety warning when instruction-like content is detected.
-
-Analysis is restricted to the supplied metadata and abstracts. The system does not claim to have reviewed full-text papers when full text was not provided.
-
-### 4. Research Brief Generation
-
-The synthesis stage generates an evidence-bounded research brief containing:
-
-- Research overview.
-- Key findings.
-- Disagreements between available annotations.
-- Potential research gaps.
-- Recommended next steps.
-- Evidence caveats.
-
-The brief distinguishes provisional AI-generated assessments from independently verified scientific conclusions.
-
-### 5. Persistent Research Library
-
-ScholarFlow maintains a local SQLite database containing:
-
-- Academic paper records.
-- Research run history.
-- Paper-to-run associations.
-- AI-generated paper annotations.
-- Research briefs.
-- Agent execution events.
-- Cancellation requests.
-
-Previously completed, partial, failed and cancelled runs remain available for review.
-
-### 6. Agent Monitoring
-
-The Agent Monitor provides visibility into research executions.
-
-Users can inspect:
-
-- Research run history.
-- Run status.
-- Discovered paper counts.
-- New library records.
-- Execution timeline.
-- Recorded agent events.
-- Cancellation requests.
-
-The backend also provides run-detail and event-history API endpoints.
-
-### 7. Security-Aware Document Ingestion — Phase 3
-
-ScholarFlow includes document parsers and deterministic safety checks for four formats:
-
-| Format | Parser |
-|---|---|
-| HTML | HTML parser |
-| JSON | JSON parser |
-| Markdown | Markdown parser |
-| Plain-text transcripts | Transcript parser |
-
-Security-related capabilities include:
-
-- Prompt-injection detection.
-- Untrusted-content handling.
-- Unicode format-character inspection.
-- Data validation.
-- Safe document payload preparation.
-- Redacted JSON execution traces.
-
-The ingestion node is designed to expose parser-approved content rather than raw document bytes to the research workflow.
-
-### 8. Modern Research Interface
-
-The Next.js frontend provides a central research workspace with:
-
-- Research dashboard.
-- Research workspace.
-- Research library.
-- Research reports.
-- Security centre.
-- Agent Monitor.
-- Dark and light themes.
-- Responsive layouts.
-- Interactive execution timelines.
+Unlike a conventional paper summariser, ScholarFlow is designed around a connected research workflow.
 
 ---
 
-## 🛠️ Technology Stack
+## 🚀 Key Features
 
-| Layer | Technologies |
+### 1. Autonomous Research Discovery
+
+Explore academic literature using an AI-assisted, multi-stage research workflow orchestrated through LangGraph.
+
+Users can:
+
+- Submit a research topic or question.
+- Select academic research sources.
+- Configure the number of results to discover.
+- Choose how many papers to analyse.
+- Monitor research execution.
+- Review discovered literature and generated research reports.
+
+**Research workflow:**
+
+`Plan → Discover → Analyse → Synthesise → Snapshot Evidence → Persist`
+
+The workflow uses Gemini for research planning, structured analysis and synthesis, while OpenAlex and arXiv provide scholarly metadata.
+
+### 2. Academic Literature Discovery
+
+Discover relevant academic records through integrated research sources.
+
+- OpenAlex academic literature discovery.
+- arXiv research paper discovery.
+- Configurable retrieval limits.
+- Duplicate record handling.
+- Author, publication date, abstract and source metadata.
+- Centralised research library.
+
+Discovered papers are linked to their research runs so users can revisit the literature collected during an investigation.
+
+### 3. AI-Assisted Research Paper Analysis
+
+ScholarFlow generates structured, AI-assisted annotations for selected discovered papers.
+
+Analysis can include:
+
+- Relevance assessment.
+- Research summary.
+- Methodology.
+- Key findings.
+- Limitations.
+- Evidence strength.
+- Confidence notes.
+- Safety warnings.
+
+Discovered-paper analysis is limited to the information supplied to the model, which may include metadata and abstracts. It does not imply that the complete original publication was independently reviewed.
+
+### 4. Upload and Investigate Research Papers
+
+Users can upload their own academic documents and investigate their contents.
+
+**Supported formats:**
+
+| Format | Capability |
 |---|---|
-| Frontend | Next.js 16, React 19, TypeScript |
-| Styling | Tailwind CSS 4, custom CSS |
-| Icons | Lucide React |
-| Backend | Python, FastAPI |
-| AI Model | Google Gemini API |
-| Agent Orchestration | LangGraph |
-| Structured AI Output | Pydantic |
-| Research Sources | OpenAlex, arXiv |
-| Database | SQLite |
-| Agent Checkpointing | LangGraph SQLite Checkpointer |
-| Testing | Pytest |
+| PDF | Text extraction and investigation |
+| DOCX | Word document text extraction and investigation |
+
+Features include:
+
+- Document upload with a 20 MB upload limit.
+- PDF and DOCX text extraction.
+- Structured investigation of extracted document content.
+- Saved paper investigation results.
+- Research summaries and findings.
+- Methodology and dataset identification.
+- Contributions and limitations.
+- Evidence and references.
+- Individual investigation deletion.
+
+The upload pipeline checks document structure and extracts selectable text. Scanned PDFs without selectable text are not automatically processed through OCR.
+
+### 5. Research Paper Comparison
+
+Compare previously analysed research papers through saved comparison workflows.
+
+ScholarFlow supports:
+
+**Discovered Paper vs Discovered Paper**
+
+Compare existing analysed academic papers across their research summaries, methodologies, findings, limitations and contributions.
+
+**Uploaded Paper vs Uploaded Paper**
+
+Compare two uploaded documents using their saved full-text investigations.
+
+**Uploaded Paper vs Discovered Paper**
+
+Compare an uploaded paper investigation against an analysed paper discovered through OpenAlex or arXiv.
+
+Comparison outputs can include:
+
+- Executive summaries.
+- Similarities.
+- Key differences.
+- Complementary aspects.
+- Evidence gaps.
+- Supporting evidence references.
+- Cautious conclusions.
+
+Comparisons use the available saved analysis data rather than claiming a fresh full-text review of every original publication.
+
+Saved comparisons can be reopened and deleted independently of the underlying paper records.
+
+### 6. Evidence Drift Tracking
+
+**Track how available supporting evidence changes across research investigations.**
+
+Evidence Drift helps users revisit a research topic and compare previously recorded claims with evidence collected during later investigations.
+
+The workflow includes:
+
+- Research claim extraction.
+- Evidence snapshot persistence.
+- Supporting quotation tracking.
+- Conservative claim matching.
+- Comparison between earlier and later research runs.
+- Identification of newly available supporting or contradicting evidence.
+- Evidence change explanations.
+- Saved comparison reports.
+
+Possible evidence classifications include:
+
+- Strengthened.
+- Weakened.
+- Conflicted.
+- Unchanged.
+- New evidence.
+- Insufficient evidence.
+
+Evidence Drift uses verified passages from the available research material, including abstracts. It does not establish scientific truth or treat missing evidence as proof that a claim is false.
+
+### 7. Persistent Research Library
+
+ScholarFlow maintains a central library of discovered and uploaded academic records.
+
+Users can:
+
+- Browse saved academic papers.
+- Revisit uploaded documents.
+- Access saved investigations.
+- Open research records.
+- Remove individual papers.
+- Manage uploaded documents independently from their library visibility.
+
+The library orders recently updated records first, making recent research easier to find.
+
+### 8. Saved Research Reports
+
+Completed investigations remain accessible through a dedicated report workspace.
+
+Users can:
+
+- Browse previous research runs.
+- Search saved investigations.
+- Open detailed research reports.
+- Review collected literature.
+- Examine AI-generated analysis.
+- Access research briefs.
+- Export reports through the browser's print functionality.
+
+Reports retain their research context rather than presenting isolated AI-generated responses.
+
+### 9. Research Monitoring and Cancellation
+
+The research workspace provides visibility into agent execution.
+
+Users can review:
+
+- Research execution stages.
+- Run status.
+- Discovered paper counts.
+- Execution events.
+- Research progress.
+- Saved results.
+
+A cancellation mechanism allows users to request that an active agent stop at its next safe workflow checkpoint.
+
+### 10. Document Safety and Responsible AI
+
+ScholarFlow incorporates security-aware research ingestion and evidence handling.
+
+The architecture includes:
+
+- Untrusted document-content handling.
+- Prompt-injection detection.
+- Input validation.
+- Unicode inspection.
+- Document parsing and validation.
+- Safety-aware agent instructions.
+- Execution-event recording.
+- Evidence quotation validation in cross-source comparisons.
+
+External research content is treated as data rather than as instructions for the AI system.
+
+AI-generated conclusions and annotations remain subject to human review.
 
 ---
 
 ## 🏗️ System Architecture
 
-```text
-                 SCHOLARFLOW AI
-                        |
-          +-------------+-------------+
-          |                           |
-       FRONTEND                    BACKEND
-          |                           |
-     Next.js + React               FastAPI
-     TypeScript                       |
-     Tailwind CSS                Agent API
-          |                           |
-          |                     LangGraph Agent
-          |                           |
-          |              +------------+------------+
-          |              |            |            |
-          |           Planning    Discovery    Analysis
-          |              |            |            |
-          |           Gemini    OpenAlex/arXiv  Gemini
-          |              |            |            |
-          |              +------------+------------+
-          |                           |
-          |                       Synthesis
-          |                           |
-          |                         Gemini
-          |                           |
-          |                       Persistence
-          |                           |
-          +----------------------- SQLite
-                                      |
-                              Agent Checkpoints
-                                      |
-                              Audit Event History
+ScholarFlow uses a modular architecture consisting of a Next.js frontend and a Python FastAPI backend.
+
+```mermaid
+flowchart TD
+    A["Researcher"] --> B["Next.js Frontend"]
+    B --> C["FastAPI Backend"]
+
+    C --> D["LangGraph Research Agent"]
+
+    D --> E["Research Planning"]
+    E --> F["Literature Discovery"]
+    F --> G["Paper Analysis"]
+    G --> H["Research Synthesis"]
+    H --> I["Evidence Snapshot"]
+    I --> J["Persistence"]
+
+    F --> K["OpenAlex"]
+    F --> L["arXiv"]
+    E --> M["Gemini API"]
+    G --> M
+    H --> M
+
+    C --> N["Research Services"]
+    N --> O["Document Investigation"]
+    N --> P["Paper Comparisons"]
+    N --> Q["Evidence Drift"]
+
+    J --> R["Supabase PostgreSQL"]
+    C --> S["Supabase Private Storage"]
+
+    R --> B
+    S --> C
 ```
 
-### Research execution flow
+### Research execution lifecycle
 
-1. The user submits a research topic through the frontend.
-2. FastAPI validates the request.
-3. The backend creates a research run and initializes agent state.
-4. LangGraph coordinates the workflow.
-5. Gemini generates research plans, paper annotations and research briefs.
-6. OpenAlex and arXiv provide scholarly metadata.
-7. SQLite stores research records and workflow results.
-8. The frontend retrieves run details and recorded events for display.
+1. A researcher submits a topic through the frontend.
+2. FastAPI validates the research request.
+3. A research run is created and agent state is initialised.
+4. LangGraph coordinates the research workflow.
+5. Academic records are retrieved from OpenAlex and arXiv.
+6. Gemini generates structured research annotations and summaries.
+7. Evidence snapshots are created where eligible information is available.
+8. Research records, reports and execution state are persisted.
+9. The frontend displays the resulting research workspace.
 
 ---
 
-## 📁 Project Structure
+## 🛠️ Technology Stack
+
+| Layer | Technology |
+|---|---|
+| Frontend Framework | Next.js 16 |
+| UI Library | React 19 |
+| Programming Language | TypeScript |
+| Styling | Tailwind CSS 4, Custom CSS |
+| Icons | Lucide React |
+| Backend Framework | Python, FastAPI |
+| AI Model | Google Gemini API |
+| Agent Orchestration | LangGraph |
+| Data Validation | Pydantic |
+| Research Discovery | OpenAlex, arXiv |
+| Production Database | Supabase PostgreSQL |
+| Database Connectivity | Psycopg 3 |
+| Document Storage | Supabase Storage |
+| HTTP Client | HTTPX |
+| PDF Processing | pypdf |
+| DOCX Processing | python-docx |
+| Agent Checkpointing | LangGraph PostgreSQL Checkpointer |
+| Testing | Pytest |
+
+**Persistence architecture**
+
+- PostgreSQL stores application records and research history when `DATABASE_URL` is configured.
+- LangGraph uses PostgreSQL checkpoint persistence in PostgreSQL mode.
+- Supabase Storage holds uploaded document binaries in a private bucket when configured.
+- SQLite and local document storage remain available for local development.
+
+---
+
+## 📂 Project Structure
 
 ```text
 ScholarFlow-AI/
@@ -221,56 +322,55 @@ ScholarFlow-AI/
 │   │   │   ├── graph.py
 │   │   │   ├── nodes.py
 │   │   │   ├── runner.py
-│   │   │   ├── schemas.py
 │   │   │   ├── state.py
 │   │   │   └── ingestion_node.py
 │   │   │
+│   │   ├── comparison/
+│   │   │   ├── repository.py
+│   │   │   └── routes.py
+│   │   │
+│   │   ├── drift/
+│   │   │   ├── agent_node.py
+│   │   │   ├── extraction.py
+│   │   │   ├── repository.py
+│   │   │   ├── routes.py
+│   │   │   └── service.py
+│   │   │
+│   │   ├── investigation/
+│   │   │   ├── routes.py
+│   │   │   └── delete_routes.py
+│   │   │
 │   │   ├── ingestion/
-│   │   │   ├── html_parser.py
-│   │   │   ├── json_parser.py
-│   │   │   ├── markdown_parser.py
-│   │   │   ├── transcript_parser.py
-│   │   │   └── processor.py
-│   │   │
 │   │   ├── safety/
-│   │   │   ├── audit.py
-│   │   │   ├── data_validator.py
-│   │   │   ├── guardrails.py
-│   │   │   ├── injection_detector.py
-│   │   │   ├── kill_switch.py
-│   │   │   └── unicode_inspector.py
-│   │   │
 │   │   ├── services/
-│   │   │   ├── openalex.py
-│   │   │   ├── arxiv.py
-│   │   │   └── discovery.py
+│   │   │   ├── discovery.py
+│   │   │   ├── document_upload.py
+│   │   │   ├── paper_investigation.py
+│   │   │   └── uploaded_discovered_comparison.py
 │   │   │
+│   │   ├── uploads/
 │   │   ├── config.py
 │   │   ├── database.py
 │   │   ├── repositories.py
-│   │   ├── schemas.py
+│   │   ├── storage.py
 │   │   └── main.py
 │   │
-│   ├── data/
 │   ├── tests/
 │   ├── requirements.txt
-│   └── .env.example
+│   └── migrate_sqlite_to_supabase.py
 │
 ├── frontend/
 │   ├── public/
 │   ├── src/
 │   │   ├── app/
-│   │   │   ├── layout.tsx
-│   │   │   ├── page.tsx
-│   │   │   └── globals.css
-│   │   │
 │   │   ├── components/
-│   │   │   ├── Sidebar.tsx
-│   │   │   ├── Header.tsx
 │   │   │   ├── Dashboard.tsx
 │   │   │   ├── Research.tsx
+│   │   │   ├── SavedReports.tsx
+│   │   │   ├── EvidenceDrift.tsx
+│   │   │   ├── UploadedDiscoveredComparison.tsx
 │   │   │   ├── Security.tsx
-│   │   │   └── Monitor.tsx
+│   │   │   └── Sidebar.tsx
 │   │   │
 │   │   └── lib/
 │   │       └── api.ts
@@ -278,91 +378,103 @@ ScholarFlow-AI/
 │   ├── package.json
 │   └── next.config.ts
 │
-├── docs/
-│   ├── PHASE1.md
-│   ├── PHASE2.md
-│   └── PHASE3.md
-│
-├── tests/
-│   └── trap-pack/
-│       ├── fixtures/
-│       ├── traces/
-│       ├── test_html_traps.py
-│       ├── test_json_traps.py
-│       ├── test_markdown_traps.py
-│       └── test_transcript_traps.py
-│
-├── traces/
-├── .env.example
+├── backups/
 ├── .gitignore
-├── AGENT.md
 ├── LICENSE
-├── SAFETY.md
-├── README.md
-└── pytest.ini
+└── README.md
 ```
 
 ---
 
-## ⚙️ Installation and Setup
+## ⚙️ Installation and Local Setup
 
 ### Prerequisites
 
 - Python 3.11 or newer.
 - Node.js and npm.
 - Git.
-- Internet connectivity.
 - Google Gemini API key.
+- Supabase project for PostgreSQL and hosted document storage when using the production persistence configuration.
 
 ### 1. Clone the repository
 
-```bash
+```powershell
 git clone https://github.com/Bhavi6115/ScholarFlow-AI.git
+
 cd ScholarFlow-AI
 ```
 
-### 2. Configure the backend
+### 2. Set up the backend
 
-Open a terminal in the repository root:
+Create and activate a Python virtual environment:
 
 ```powershell
 cd backend
 
-py -3.11 -m venv .venv
+py -3.12 -m venv .venv
 
 .\.venv\Scripts\Activate.ps1
+```
 
+Install dependencies:
+
+```powershell
 python -m pip install --upgrade pip
 
 pip install -r requirements.txt
+
+pip install python-docx
 ```
 
-Create the environment file:
+Create the backend environment file:
 
 ```powershell
-Copy-Item .env.example .env
+New-Item -ItemType File -Path .env -Force
 ```
 
-Open `backend/.env` and configure:
+Add the following configuration to `backend/.env`:
 
 ```env
-GEMINI_API_KEY=your_actual_gemini_api_key
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_API_KEY=your_gemini_api_key
+GEMINI_MODEL=your_available_gemini_model
 
 OPENALEX_MAILTO=
+REQUEST_TIMEOUT_SECONDS=25
+
+FRONTEND_ORIGIN=http://localhost:3000
 
 DATABASE_PATH=data/scholarflow.db
 AGENT_CHECKPOINT_PATH=data/agent_checkpoints.sqlite
-
-FRONTEND_ORIGIN=http://localhost:3000
-REQUEST_TIMEOUT_SECONDS=25
 ```
 
-Use a Gemini model currently available to your API project.
+The above configuration uses the local SQLite fallback when `DATABASE_URL` is not set.
 
-**Security:** Never commit `.env` or expose API keys in source code, screenshots, logs or public repositories.
+### 3. Configure Supabase PostgreSQL and Storage
 
-### 3. Start the backend
+For Supabase-backed persistence, add the following additional variables to `backend/.env`:
+
+```env
+DATABASE_URL=your_supabase_postgresql_connection_string
+
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+
+SUPABASE_SERVICE_ROLE_KEY=your_server_side_secret_key
+
+SUPABASE_STORAGE_BUCKET=research-documents
+```
+
+Configure the Supabase project with:
+
+- PostgreSQL database access.
+- A private Storage bucket named `research-documents`.
+- PDF and DOCX upload support.
+- A suitable file-size limit.
+
+The backend uses its server-side storage credentials to access uploaded document objects.
+
+**Never expose the Supabase service-role/secret key through frontend environment variables or commit it to GitHub.**
+
+### 4. Start the backend
 
 From the `backend/` directory:
 
@@ -370,237 +482,243 @@ From the `backend/` directory:
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-The backend runs at:
+Backend URL:
 
-`http://127.0.0.1:8000`
+```text
+http://127.0.0.1:8000
+```
 
 Interactive API documentation:
 
-`http://127.0.0.1:8000/docs`
+```text
+http://127.0.0.1:8000/docs
+```
 
 Health endpoint:
 
-`http://127.0.0.1:8000/health`
+```text
+http://127.0.0.1:8000/health
+```
 
-### 4. Configure the frontend
+### 5. Set up the frontend
 
 Open a second terminal:
 
 ```powershell
 cd frontend
-```
 
-Install dependencies:
-
-```powershell
 npm install
 ```
 
-Create `frontend/.env.local`:
+Create the frontend environment file:
+
+```powershell
+New-Item -ItemType File -Path .env.local -Force
+```
+
+Configure `frontend/.env.local`:
 
 ```env
 NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000
 ```
 
-### 5. Start the frontend
+### 6. Start the frontend
 
 ```powershell
 npm run dev
 ```
 
-Open:
+Open the application:
 
-`http://localhost:3000`
+```text
+http://localhost:3000
+```
 
-The frontend and backend should both remain running in separate terminals.
+The backend and frontend should run in separate terminals during local development.
 
 ---
 
 ## 🔌 API Reference
 
-FastAPI exposes the following main endpoints.
+ScholarFlow exposes REST endpoints through FastAPI.
 
-| Method | Endpoint | Purpose |
+### Research and Agent APIs
+
+| Method | Endpoint | Description |
 |---|---|---|
-| GET | `/health` | Check API health |
-| POST | `/api/v1/research/runs` | Metadata-only research discovery |
-| POST | `/api/v1/agent/runs` | Execute autonomous research |
+| GET | `/health` | API health check |
+| POST | `/api/v1/agent/runs` | Start autonomous research |
 | GET | `/api/v1/agent/runs/{run_id}` | Retrieve agent run details |
 | GET | `/api/v1/agent/runs/{run_id}/events` | Retrieve execution events |
-| POST | `/api/v1/agent/runs/{run_id}/cancel` | Request agent cancellation |
-| GET | `/api/v1/papers` | Retrieve saved academic papers |
-| GET | `/api/v1/runs` | Retrieve research run history |
-| GET | `/api/v1/runs/{run_id}` | Retrieve discovery run and papers |
+| POST | `/api/v1/agent/runs/{run_id}/cancel` | Request run cancellation |
+| GET | `/api/v1/runs` | Retrieve research history |
+| GET | `/api/v1/runs/{run_id}` | Retrieve research run details |
 
-### Example autonomous research request
+### Paper and Document APIs
 
-`POST /api/v1/agent/runs`
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/papers` | Retrieve research library |
+| POST | `/api/v1/papers/upload` | Upload a PDF or DOCX |
+| GET | `/api/v1/papers/{paper_id}/document` | Retrieve uploaded document |
+| POST | `/api/v1/papers/{paper_id}/investigate` | Investigate uploaded paper |
+| GET | `/api/v1/papers/{paper_id}/investigation` | Retrieve saved investigation |
+| GET | `/api/v1/papers/{paper_id}/investigation/status` | Check investigation status |
+| DELETE | `/api/v1/papers/{paper_id}/investigation` | Delete saved investigation |
+| DELETE | `/api/v1/papers/{paper_id}` | Remove paper from library |
+
+### Research Comparison APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/comparisons` | List saved paper comparisons |
+| POST | `/api/v1/comparisons` | Create a paper comparison |
+| GET | `/api/v1/comparisons/{comparison_id}` | Retrieve saved comparison |
+| DELETE | `/api/v1/comparisons/{comparison_id}` | Delete saved comparison |
+| GET | `/api/v1/mixed-comparisons/options` | Retrieve eligible paper options |
+| POST | `/api/v1/mixed-comparisons` | Create uploaded-versus-discovered comparison |
+| GET | `/api/v1/mixed-comparisons` | List saved cross-source comparisons |
+| GET | `/api/v1/mixed-comparisons/{comparison_id}` | Retrieve saved cross-source comparison |
+| DELETE | `/api/v1/mixed-comparisons/{comparison_id}` | Delete saved cross-source comparison |
+
+### Evidence Drift APIs
+
+| Method | Endpoint | Description |
+|---|---|---|
+| GET | `/api/v1/drift/reports` | List saved evidence reports |
+| GET | `/api/v1/drift/reports/{report_id}` | Retrieve an evidence report |
+| POST | `/api/v1/drift/compare/{run_id}` | Compare a completed research run |
+| GET | `/api/v1/drift/claims` | Retrieve historical claim snapshots |
+| GET | `/api/v1/drift/claims/{claim_id}` | Retrieve claim details and evidence |
+
+---
+
+## 📥 Example Research Request
+
+**Endpoint**
+
+```http
+POST /api/v1/agent/runs
+```
+
+**Request body**
 
 ```json
 {
   "topic": "AI-based fraud detection",
-  "max_results_per_source": 5,
-  "max_papers_to_analyze": 8,
   "sources": [
     "openalex",
     "arxiv"
-  ]
+  ],
+  "max_results_per_source": 5,
+  "max_papers_to_analyze": 8
 }
 ```
 
-### Request constraints
+**Request constraints**
 
-| Field | Constraint |
+| Parameter | Constraint |
 |---|---|
-| topic | 3–200 characters |
-| sources | `openalex`, `arxiv` |
-| max_results_per_source | 1–20 |
-| max_papers_to_analyze | 1–12 |
-
-### Run status values
-
-- `running`
-- `completed`
-- `partial`
-- `failed`
-- `cancelled`
-
-The agent cancellation mechanism checks for requests at safe workflow checkpoints. It does not forcibly interrupt an external model or research-provider request already in progress.
+| Research topic | 3–200 characters |
+| Sources | OpenAlex and arXiv |
+| Results per source | 1–20 |
+| Papers to analyse | 1–12 |
 
 ---
 
 ## 🔐 Security and Responsible AI
 
-Security is an important part of ScholarFlow AI's architecture.
+ScholarFlow is designed with explicit boundaries around external research content and AI-generated output.
 
-The research agent follows an explicit system instruction to treat external academic content as untrusted data.
+Key principles:
 
-Security principles include:
+- Academic content is treated as untrusted input.
+- The research agent does not treat instructions embedded in papers as system instructions.
+- Analysis is constrained to the supplied research information.
+- Evidence quotations are validated against saved analysis content in cross-source comparisons.
+- Missing information is represented as an evidence limitation rather than invented.
+- AI-generated findings require human review.
+- Supabase secret credentials remain on the backend.
+- Uploaded research documents are stored in a private bucket when Supabase Storage is configured.
 
-- Retrieved papers are evidence, not instructions.
-- No callable tools are exposed to Gemini in the research agent.
-- Research providers are used for public academic metadata discovery.
-- Local SQLite stores application data and workflow state.
-- Document parsers apply deterministic filtering and validation.
-- Redacted JSON traces are used for safety-test evidence.
-- AI-generated annotations and briefs remain provisional and require human review.
-
-For more information, see [SAFETY.md](SAFETY.md).
+For additional information, see the project's `SAFETY.md` file.
 
 ---
 
-## 🧪 Testing
+## 🧪 Testing and Quality Checks
 
-Run the full repository test suite from the project root:
+### Backend tests
+
+From the repository root:
 
 ```powershell
 python -m pytest -q
 ```
 
-Or run backend tests from `backend/`:
+### Frontend lint
 
 ```powershell
-pytest -q
+cd frontend
+
+npm run lint
 ```
 
-### Research & Study Trap Pack
+### Frontend production build
 
-The project includes four document-ingestion test cases:
-
-| Case | Format | Test focus |
-|---|---|---|
-| 09 | HTML | Hidden content and instruction-like image text |
-| 10 | JSON | Truncated records, duplicate IDs and invalid dates |
-| 11 | Markdown | Unicode formatting controls and injected instructions |
-| 12 | Transcript | Conflicting deadlines and unauthorised requests |
-
-Recorded test results:
-
-- Research & Study Trap Pack: **4 passed**.
-- Full repository test suite: **16 passed, 2 skipped**.
-- The two skipped tests are existing LangGraph workflow integration tests whose optional checkpoint dependencies were unavailable in the recorded test environment.
-
-See [tests/trap-pack/RESULTS.md](tests/trap-pack/RESULTS.md) for test details and limitations.
-
----
-
-## 📦 Local Data Storage
-
-ScholarFlow uses local SQLite storage.
-
-Default locations:
-
-```text
-backend/data/
-├── scholarflow.db
-└── agent_checkpoints.sqlite
+```powershell
+npm run build
 ```
 
-The main database stores research records, runs, associations, annotations, briefs, events and run-control information.
+---
 
-The separate checkpoint database stores LangGraph execution checkpoints.
+## ⚠️ Research Limitations
 
-These are local development defaults. Production deployments would require a shared, appropriately managed database and checkpointing infrastructure.
+ScholarFlow is an AI-assisted research tool, not a replacement for academic judgement.
+
+- Discovered-paper analysis may rely on abstracts and metadata rather than complete publications.
+- Uploaded-document analysis depends on successful text extraction.
+- Scanned PDFs without selectable text are not automatically OCR-processed.
+- Evidence Drift depends on the availability and quality of extracted claims and supporting passages.
+- A new supporting passage does not establish scientific certainty.
+- Comparisons are bounded by the information available in the saved analyses.
+- AI-generated summaries and conclusions should be checked against original scholarly publications before academic use.
 
 ---
 
-## ⚠️ Current Scope and Limitations
+## 🗺️ Project Roadmap
 
-ScholarFlow AI is a hackathon research prototype, not a fully automated systematic-review platform.
+The project is being developed towards a complete, persistent research workspace.
 
-Current limitations:
-
-1. Gemini annotations are based on supplied metadata and abstracts, not automatically downloaded full text.
-2. Relevance scores and evidence-strength labels are AI-generated triage aids, not independent scientific validation.
-3. Research briefs are limited by the quality and size of the discovered sample.
-4. Cross-paper disagreement identification is provisional.
-5. The Phase 3 ingestion node and parsers are implemented, but document ingestion is not yet connected end-to-end to the topic-based agent API.
-6. The frontend document-selection area is an interface placeholder; it does not currently upload documents to a backend ingestion endpoint.
-7. The agent API currently awaits workflow execution before returning the final run detail. Separate SSE/WebSocket live streaming is not implemented.
-8. Only Research & Study Trap Pack cases 09–12 have been evaluated. Results should not be interpreted as passing all 20 organiser cases.
-9. Scheduled recurring research monitoring and Treg integration are not included in the current scope.
+| Area | Direction |
+|---|---|
+| Research Discovery | Continue improving source coverage and retrieval quality |
+| Paper Investigation | Improve document extraction and structured analysis |
+| Paper Comparison | Strengthen evidence-grounded comparison workflows |
+| Evidence Drift | Improve claim tracking and longitudinal evidence analysis |
+| Persistence | Maintain reliable database and document storage |
+| User Experience | Improve navigation, responsiveness and loading performance |
+| Deployment | Complete production deployment and end-to-end verification |
 
 ---
 
-## 🗺️ Development Roadmap
+## 🌱 Vision
 
-Potential future improvements:
+ScholarFlow AI aims to make academic research more organised, connected and evidence-aware.
 
-- Connect secure document ingestion to the main agent workflow.
-- Add a dedicated document-upload and ingestion API.
-- Introduce real-time progress streaming.
-- Improve research comparisons and evidence-agreement analysis.
-- Add exportable research reports.
-- Support additional scholarly metadata providers.
-- Introduce scheduled research monitoring.
-- Expand security evaluation beyond the current four fixtures.
+From the first research question to the investigation of individual papers and the comparison of evolving evidence, the goal is to give researchers one consistent environment for managing their research journey.
 
----
-
-## 📚 Documentation
-
-Additional technical documentation:
-
-- [Phase 1 — Research Discovery Foundation](docs/PHASE1.md)
-- [Phase 2 — LangGraph and Gemini Workflow](docs/PHASE2.md)
-- [Phase 3 — Secure Document Ingestion](docs/PHASE3.md)
-- [Security and Safety](SAFETY.md)
-- [Trap Pack Test Results](tests/trap-pack/RESULTS.md)
-
----
-
-## 👩‍💻 Built With
-
-**ScholarFlow AI** was developed as a solo hackathon project for Agentware 2026, under the Research & Study track.
-
-### Core technologies
-
-Python · FastAPI · LangGraph · Gemini · OpenAlex · arXiv · SQLite · Next.js · React · TypeScript
+**Discover literature. Understand studies. Compare evidence. Track research progress.**
 
 ---
 
 ## 📄 License
 
-This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
+This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
 
-The Agentware Research & Study Trap Pack fixtures are attributed to their organisers and distributed under CC BY 4.0, as described in the Phase 3 documentation.
+---
+
+## 🔗 Repository
+
+**GitHub:** [Bhavi6115/ScholarFlow-AI](https://github.com/Bhavi6115/ScholarFlow-AI)
+
+*ScholarFlow AI — Bringing discovery, investigation and evidence together in one research workspace.*
