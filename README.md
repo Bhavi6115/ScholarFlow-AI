@@ -1,14 +1,13 @@
 # ScholarFlow AI 🔬
+### An AI-Assisted Research Intelligence Workspace
 
-### Autonomous Academic Research Intelligence
+**Discover. Investigate. Compare. Track Evidence.**
 
-**Discover. Analyse. Organise. Research smarter.**
+ScholarFlow AI is an AI-assisted academic research workspace designed to simplify the research lifecycle — from discovering scholarly literature to investigating uploaded research papers, comparing findings and tracking how supporting evidence evolves over time.
 
-ScholarFlow AI is an autonomous AI-powered academic research assistant that simplifies the research process through intelligent paper discovery, AI-assisted analysis, evidence-bounded synthesis and persistent research management.
+Built using **Next.js, FastAPI, LangGraph, Gemini and Supabase**, ScholarFlow brings academic discovery, paper analysis, research comparison and persistent research management into one integrated platform.
 
-Originally built for the **Agentware 2026 Hackathon — Research & Study Track**, ScholarFlow has evolved into an integrated research workspace combining Gemini, LangGraph, OpenAlex, arXiv and a modern Next.js interface.
-
-The project continues to expand beyond its hackathon foundation, bringing academic discovery, full-text paper investigation, research comparison and evidence tracking into one connected platform.
+> Built as part of the Agentware 2026 Research & Study Track.
 
 ---
 
