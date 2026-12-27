@@ -7,7 +7,6 @@ ScholarFlow AI is an AI-assisted academic research workspace designed to simplif
 
 Built using **Next.js, FastAPI, LangGraph, Gemini and Supabase**, ScholarFlow brings academic discovery, paper analysis, research comparison and persistent research management into one integrated platform.
 
-> Built as part of the Agentware 2026 Research & Study Track.
 
 ---
 
