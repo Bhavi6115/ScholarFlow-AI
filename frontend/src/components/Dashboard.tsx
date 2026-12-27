@@ -17,6 +17,7 @@ import {
 import {
   asRecord,
   asRecords,
+  invalidateApiCache,
   formatDate,
   getDriftReports,
   getPaperAuthors,
@@ -166,16 +167,17 @@ export default function Dashboard({ onNavigate }: Props) {
       }
     }
 
-    void loadDashboard();
+    const handleResearchUpdated = () => {
+      invalidateApiCache();
+      void loadDashboard();
+    };
 
-    const interval = window.setInterval(
-      loadDashboard,
-      15000
-    );
+    window.addEventListener("scholarflow:research-updated", handleResearchUpdated);
+    void loadDashboard();
 
     return () => {
       alive = false;
-      window.clearInterval(interval);
+      window.removeEventListener("scholarflow:research-updated", handleResearchUpdated);
     };
   }, []);
 

@@ -9,6 +9,68 @@ const API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
 
+
+type CachedApiEntry = {
+  expiresAt: number;
+  value: unknown;
+};
+
+const apiGetCache = new Map<string, CachedApiEntry>();
+const apiGetInFlight = new Map<string, Promise<unknown>>();
+
+export function invalidateApiCache(prefix?: string): void {
+  if (!prefix) {
+    apiGetCache.clear();
+    return;
+  }
+
+  for (const key of apiGetCache.keys()) {
+    if (key.startsWith(prefix)) {
+      apiGetCache.delete(key);
+    }
+  }
+}
+
+export async function cachedGet<T>(
+  path: string,
+  ttlMs = 20_000
+): Promise<T> {
+  const cached = apiGetCache.get(path);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.value as T;
+  }
+
+  if (cached) {
+    apiGetCache.delete(path);
+  }
+
+  const existingRequest = apiGetInFlight.get(path);
+
+  if (existingRequest) {
+    return existingRequest as Promise<T>;
+  }
+
+  const request = apiRequest<T>(path)
+    .then((value) => {
+      apiGetCache.set(path, {
+        value,
+        expiresAt: Date.now() + ttlMs,
+      });
+
+      return value;
+    })
+    .finally(() => {
+      if (apiGetInFlight.get(path) === request) {
+        apiGetInFlight.delete(path);
+      }
+    });
+
+  apiGetInFlight.set(path, request);
+
+  return request;
+}
+
 export type ApiRecord = Record<string, any>;
 
 export type SavedPaperComparison = {
@@ -55,6 +117,10 @@ export async function apiRequest<T = any>(
         : data || `Request failed with status ${response.status}`;
 
     throw new Error(String(message));
+  }
+
+  if ((options.method || "GET").toUpperCase() !== "GET") {
+    invalidateApiCache();
   }
 
   return data as T;
@@ -265,11 +331,11 @@ export async function startAgentRun(payload: {
 }
 
 export async function getRunHistory(limit = 50) {
-  return apiRequest<any>(`/api/v1/runs?limit=${limit}`);
+  return cachedGet<any>(`/api/v1/runs?limit=${limit}`);
 }
 
 export async function getPaperLibrary(limit = 100, offset = 0) {
-  return apiRequest<any>(
+  return cachedGet<any>(
     `/api/v1/papers?limit=${limit}&offset=${offset}`
   );
 }
@@ -300,7 +366,7 @@ export async function investigatePaper(paperId: number) {
 }
 
 export async function getPaperInvestigation(paperId: number) {
-  return apiRequest<any>(
+  return cachedGet<any>(
     `/api/v1/papers/${paperId}/investigation`
   );
 }
@@ -310,7 +376,7 @@ export async function getPaperInvestigation(paperId: number) {
 export async function getSavedComparisons(
   limit = 50
 ): Promise<SavedPaperComparison[]> {
-  return apiRequest<SavedPaperComparison[]>(
+  return cachedGet<SavedPaperComparison[]>(
     `/api/v1/comparisons?limit=${limit}`
   );
 }
@@ -359,7 +425,7 @@ export async function deletePaperAnalysis(
 export async function getDriftReports(
   limit = 50
 ): Promise<DriftReportsListResponse> {
-  return apiRequest<DriftReportsListResponse>(
+  return cachedGet<DriftReportsListResponse>(
     `/api/v1/drift/reports?limit=${limit}`
   );
 }
@@ -367,7 +433,7 @@ export async function getDriftReports(
 export async function getDriftReportDetail(
   reportId: number
 ): Promise<DriftReportDetail> {
-  return apiRequest<DriftReportDetail>(
+  return cachedGet<DriftReportDetail>(
     `/api/v1/drift/reports/${reportId}`
   );
 }
@@ -386,7 +452,7 @@ export async function getDriftClaims(params: {
   query.set("limit", String(params.limit ?? 50));
   query.set("offset", String(params.offset ?? 0));
 
-  return apiRequest<DriftClaimsListResponse>(
+  return cachedGet<DriftClaimsListResponse>(
     `/api/v1/drift/claims?${query.toString()}`
   );
 }
@@ -394,7 +460,7 @@ export async function getDriftClaims(params: {
 export async function getDriftClaimDetail(
   claimId: number
 ): Promise<DriftClaimDetail> {
-  return apiRequest<DriftClaimDetail>(
+  return cachedGet<DriftClaimDetail>(
     `/api/v1/drift/claims/${claimId}`
   );
 }

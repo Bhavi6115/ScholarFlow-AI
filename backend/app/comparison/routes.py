@@ -26,7 +26,7 @@ class MixedComparisonCreate(BaseModel):
 
 
 @router.get("/options", response_model=dict[str, list[dict[str, Any]]])
-async def get_mixed_comparison_options() -> dict[str, list[dict[str, Any]]]:
+def get_mixed_comparison_options() -> dict[str, list[dict[str, Any]]]:
     """Papers eligible for mixed comparison (each must already be analysed)."""
     try:
         return list_comparison_options()
@@ -61,7 +61,7 @@ async def create_mixed_comparison(
 
 
 @router.get("", response_model=list[dict[str, Any]])
-async def get_mixed_comparisons(
+def get_mixed_comparisons(
     limit: int = Query(default=50, ge=1, le=100),
 ) -> list[dict[str, Any]]:
     try:
@@ -75,7 +75,7 @@ async def get_mixed_comparisons(
 
 
 @router.get("/{comparison_id}", response_model=dict[str, Any])
-async def get_mixed_comparison_detail(
+def get_mixed_comparison_detail(
     comparison_id: int,
 ) -> dict[str, Any]:
     if comparison_id <= 0:
@@ -87,7 +87,7 @@ async def get_mixed_comparison_detail(
 
 
 @router.delete("/{comparison_id}")
-async def remove_mixed_comparison(comparison_id: int) -> dict[str, Any]:
+def remove_mixed_comparison(comparison_id: int) -> dict[str, Any]:
     if comparison_id <= 0:
         raise HTTPException(status_code=422, detail="Invalid comparison identifier.")
     deleted = delete_mixed_comparison(comparison_id)

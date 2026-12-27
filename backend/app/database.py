@@ -96,7 +96,7 @@ class _PostgresConnection:
 
     @staticmethod
     def _convert_placeholders(sql: str) -> str:
-        """Convert unquoted SQLite '?' placeholders to psycopg '%s'."""
+        """Convert SQLite '?' placeholders and escape literal '%' for psycopg."""
         output: list[str] = []
         quote: str | None = None
         line_comment = False
@@ -108,14 +108,14 @@ class _PostgresConnection:
             next_char = sql[index + 1] if index + 1 < len(sql) else ""
 
             if line_comment:
-                output.append(char)
-                if char == "\n":
+                output.append("%%" if char == "%" else char)
+                if char == "\\n":
                     line_comment = False
                 index += 1
                 continue
 
             if block_comment:
-                output.append(char)
+                output.append("%%" if char == "%" else char)
                 if char == "*" and next_char == "/":
                     output.append(next_char)
                     index += 2
@@ -125,7 +125,7 @@ class _PostgresConnection:
                 continue
 
             if quote:
-                output.append(char)
+                output.append("%%" if char == "%" else char)
                 if char == quote:
                     if next_char == quote:
                         output.append(next_char)
@@ -152,8 +152,11 @@ class _PostgresConnection:
                 output.append(char)
             elif char == "?":
                 output.append("%s")
+            elif char == "%":
+                output.append("%%")
             else:
                 output.append(char)
+
             index += 1
 
         return "".join(output)
@@ -203,6 +206,11 @@ class _PostgresConnection:
             re.match(r"\s*INSERT\b", sql, re.IGNORECASE)
         )
         statement = self._rewrite_sql(sql, add_returning=add_returning)
+
+        # When there are no parameters, psycopg does not need percent escaping.
+        if parameters is None:
+            statement = statement.replace("%%", "%")
+
         cursor = self._connection.cursor()
         cursor.execute(statement, parameters)
 

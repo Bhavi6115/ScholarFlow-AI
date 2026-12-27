@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import {
   Activity,
@@ -28,6 +28,7 @@ import UploadPaper from "./PdfUpload";
 import UploadedDiscoveredComparison from "./UploadedDiscoveredComparison";
 import {
   asRecords,
+  invalidateApiCache,
   cancelAgentRun,
   formatDate,
   getPaperAbstract,
@@ -344,6 +345,8 @@ export default function Research({ initialTab, onNavigate }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [loadingLibrary, setLoadingLibrary] = useState(false);
+  const [hasLoadedLibrary, setHasLoadedLibrary] = useState(false);
+  const libraryLoadInFlight = useRef(false);
   const [deletingPaperId, setDeletingPaperId] = useState<string | null>(null);
   const [library, setLibrary] = useState<AnyRecord[]>([]);
   const [reports, setReports] = useState<AnyRecord[]>([]);
@@ -393,37 +396,69 @@ export default function Research({ initialTab, onNavigate }: Props) {
   }
 
   async function loadLibrary() {
+    if (libraryLoadInFlight.current) return;
+
+    libraryLoadInFlight.current = true;
     setLoadingLibrary(true);
     setError("");
+
     try {
       const response = await getPaperLibrary(100, 0);
       const nextLibrary = asRecords(response, ["papers", "items", "results", "data"]);
+
       setLibrary(nextLibrary);
+
+      // Cache the successful paper-list response immediately.
+      // Status checks should not cause the entire library to reload.
+      setHasLoadedLibrary(true);
+      setLoadingLibrary(false);
+
       const uploaded = nextLibrary.filter(isUploadedPaper);
 
-      // Read the persisted status from the backend so the buttons remain
-      // correct after refreshes and do not rely only on component state.
       const investigationStatuses = await Promise.all(
         uploaded.map(async (paper) => {
           const id = recordId(paper);
           if (!id) return null;
-          const status = await requestJson<{ has_investigation: boolean }>(
-            `/api/v1/papers/${encodeURIComponent(id)}/investigation/status`
-          );
-          return status.has_investigation ? id : null;
+
+          try {
+            const status = await requestJson<{ has_investigation: boolean }>(
+              `/api/v1/papers/${encodeURIComponent(id)}/investigation/status`
+            );
+            return status.has_investigation ? id : null;
+          } catch (statusError) {
+            console.warn(
+              `Could not load investigation status for paper ${id}:`,
+              statusError
+            );
+            return null;
+          }
         })
       );
+
       setInvestigatedPaperIds(
         new Set(investigationStatuses.filter((id): id is string => Boolean(id)))
       );
 
-      setCompareFirstId((current) => uploaded.some((paper) => recordId(paper) === current) ? current : recordId(uploaded[0] || {}));
-      setCompareSecondId((current) => uploaded.some((paper) => recordId(paper) === current) && current !== recordId(uploaded[0] || {})
-        ? current
-        : recordId(uploaded.find((paper) => recordId(paper) !== recordId(uploaded[0] || {})) || {}));
+      setCompareFirstId((current) =>
+        uploaded.some((paper) => recordId(paper) === current)
+          ? current
+          : recordId(uploaded[0] || {})
+      );
+
+      setCompareSecondId((current) =>
+        uploaded.some((paper) => recordId(paper) === current) &&
+        current !== recordId(uploaded[0] || {})
+          ? current
+          : recordId(
+              uploaded.find(
+                (paper) => recordId(paper) !== recordId(uploaded[0] || {})
+              ) || {}
+            )
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load papers.");
     } finally {
+      libraryLoadInFlight.current = false;
       setLoadingLibrary(false);
     }
   }
@@ -439,14 +474,26 @@ export default function Research({ initialTab, onNavigate }: Props) {
   }
 
   useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
+
+  useEffect(() => {
     setHiddenWorkspacePaperIds(readHiddenWorkspacePaperIds());
   }, []);
 
   useEffect(() => {
-    if (tab === "workspace" || tab === "library") void loadLibrary();
+    if (
+      (tab === "workspace" || tab === "library") &&
+      !hasLoadedLibrary &&
+      !libraryLoadInFlight.current
+    ) {
+      void loadLibrary();
+    }
+
     if (tab === "reports") void loadReports();
+
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
+  }, [tab, hasLoadedLibrary]);
 
   async function handleRemoveFromLibrary(paper: AnyRecord) {
     const id = recordId(paper);
@@ -517,6 +564,8 @@ export default function Research({ initialTab, onNavigate }: Props) {
   }
 
   async function handleUploadCompleted(document?: AnyRecord) {
+    invalidateApiCache("/api/v1/papers");
+    invalidateApiCache("/api/v1/mixed-comparisons");
     await loadLibrary();
     setError("");
     setNotice(`${document?.title || document?.filename || "Your paper"} has been uploaded and added to your research workspace.`);
@@ -547,6 +596,8 @@ export default function Research({ initialTab, onNavigate }: Props) {
         `/api/v1/papers/${encodeURIComponent(id)}/investigation`
       );
       setInvestigatedPaperIds((current) => new Set(current).add(id));
+      invalidateApiCache();
+      window.dispatchEvent(new Event("scholarflow:research-updated"));
       setActiveInvestigation({
         paperId: id,
         title: getPaperTitle(paper),
@@ -878,6 +929,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
     if (!runId) return;
     let alive = true;
     let busy = false;
+    let completionNotified = false;
     const poll = async () => {
       if (!alive || busy) return;
       busy = true;
@@ -889,6 +941,12 @@ export default function Research({ initialTab, onNavigate }: Props) {
           setRunDetail(detailData);
           const papers = getRunPapers(detailData);
           if (papers.length > 0) setRetrievedPapers(papers);
+          if (isTerminalStatus(getRunStatus(detailData)) && !completionNotified) {
+            completionNotified = true;
+            invalidateApiCache();
+            window.dispatchEvent(new Event("scholarflow:research-updated"));
+            void loadLibrary();
+          }
         }
         if (eventsResult.status === "fulfilled") {
           const receivedEvents = getRunEvents(eventsResult.value);
@@ -1127,7 +1185,7 @@ export default function Research({ initialTab, onNavigate }: Props) {
       <section className="panel library-page-panel">
         <div className="panel-heading">
           <div><span className="eyebrow">KNOWLEDGE COLLECTION</span><h2>Your research library</h2><p className="panel-subtitle">Academic records saved by your research runs.</p></div>
-          <button type="button" className="secondary-button" onClick={() => void loadLibrary()} disabled={loadingLibrary}><Activity size={16} /> Refresh</button>
+          <button type="button" className="secondary-button" onClick={() => { invalidateApiCache("/api/v1/papers"); void loadLibrary(); }} disabled={loadingLibrary}><Activity size={16} /> Refresh</button>
         </div>
 
         {(error || notice) && <div className={error ? "inline-alert" : "inline-notice"}>{error || notice}</div>}

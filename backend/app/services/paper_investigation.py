@@ -304,6 +304,11 @@ def _save_investigation(
             ),
         )
 
+        connection.execute(
+            "UPDATE papers SET updated_at = ? WHERE id = ?",
+            (created_at, paper_id),
+        )
+
         # Update the Library metadata when the actual document
         # title and authors have been identified.
         title = result.get("document_title")

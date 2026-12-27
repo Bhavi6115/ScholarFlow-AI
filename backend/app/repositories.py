@@ -202,7 +202,7 @@ def list_papers(topic: str | None, limit: int, offset: int) -> tuple[int, list[P
         ).fetchone()["count"]
         rows = connection.execute(
             f"""SELECT * FROM papers {where}
-                ORDER BY published_date DESC, discovered_at DESC
+                ORDER BY updated_at DESC, discovered_at DESC, published_date DESC, id DESC
                 LIMIT ? OFFSET ?""",
             [*params, limit, offset],
         ).fetchall()
@@ -212,7 +212,7 @@ def list_papers(topic: str | None, limit: int, offset: int) -> tuple[int, list[P
 def list_runs(limit: int) -> list[ResearchRunOut]:
     with get_connection() as connection:
         rows = connection.execute(
-            "SELECT * FROM research_runs ORDER BY started_at DESC LIMIT ?", (limit,)
+            "SELECT * FROM research_runs ORDER BY COALESCE(NULLIF(completed_at, ''), started_at) DESC, started_at DESC, id DESC LIMIT ?", (limit,)
         ).fetchall()
     results: list[ResearchRunOut] = []
     for row in rows:
@@ -269,6 +269,10 @@ def save_paper_analysis(analysis: dict[str, Any]) -> None:
                 settings.gemini_model,
                 now,
             ),
+        )
+        connection.execute(
+            "UPDATE papers SET updated_at = ? WHERE id = ?",
+            (now, analysis["paper_id"]),
         )
 
 

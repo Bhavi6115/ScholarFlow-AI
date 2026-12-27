@@ -1,5 +1,7 @@
 "use client";
 
+import { cachedGet, invalidateApiCache } from "@/lib/api";
+
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -74,6 +76,10 @@ async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T
         : body || `Request failed (${response.status}).`;
     throw new Error(String(message));
   }
+  if (options.method && options.method.toUpperCase() !== "GET") {
+    invalidateApiCache();
+  }
+
   return body as T;
 }
 
@@ -169,15 +175,18 @@ export default function UploadedDiscoveredComparison() {
   const [notice, setNotice] = useState("");
 
   const loadData = useCallback(async (showRefresh = false) => {
-    if (showRefresh) setRefreshing(true);
+    if (showRefresh) {
+      invalidateApiCache("/api/v1/mixed-comparisons");
+      setRefreshing(true);
+    }
     else setLoadingOptions(true);
     setError("");
     try {
       const [options, saved] = await Promise.all([
-        apiRequest<{ uploaded_papers: PaperOption[]; discovered_papers: PaperOption[] }>(
+        cachedGet<{ uploaded_papers: PaperOption[]; discovered_papers: PaperOption[] }>(
           "/api/v1/mixed-comparisons/options"
         ),
-        apiRequest<MixedComparison[]>("/api/v1/mixed-comparisons?limit=50"),
+        cachedGet<MixedComparison[]>("/api/v1/mixed-comparisons?limit=50"),
       ]);
 
       const uploaded = Array.isArray(options.uploaded_papers) ? options.uploaded_papers : [];
@@ -201,7 +210,17 @@ export default function UploadedDiscoveredComparison() {
   }, []);
 
   useEffect(() => {
+    const handleResearchUpdated = () => {
+      invalidateApiCache("/api/v1/mixed-comparisons");
+      void loadData(true);
+    };
+
+    window.addEventListener("scholarflow:research-updated", handleResearchUpdated);
     void loadData();
+
+    return () => {
+      window.removeEventListener("scholarflow:research-updated", handleResearchUpdated);
+    };
   }, [loadData]);
 
   const canCompare = useMemo(

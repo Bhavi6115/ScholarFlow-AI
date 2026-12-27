@@ -45,6 +45,9 @@ const pageDetails: Record<
 
 export default function Home() {
   const [active, setActive] = useState<Section>("dashboard");
+  const [visitedSections, setVisitedSections] = useState<Set<Section>>(
+    () => new Set<Section>(["dashboard"])
+  );
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenu, setMobileMenu] = useState(false);
   const [theme, setTheme] = useState<"dark" | "light">("light");
@@ -64,6 +67,15 @@ export default function Home() {
 
   const handleNavigate = (section: Section) => {
     setActive(section);
+
+    setVisitedSections((current) => {
+      if (current.has(section)) return current;
+
+      const next = new Set(current);
+      next.add(section);
+      return next;
+    });
+
     setMobileMenu(false);
 
     window.scrollTo({
@@ -120,23 +132,39 @@ export default function Home() {
           }
         />
 
-        <div className="page-content desk-page-content" key={active}>
-          {active === "dashboard" && (
-            <Dashboard onNavigate={handleNavigate} />
+        <div className="page-content desk-page-content">
+          {visitedSections.has("dashboard") && (
+            <div hidden={active !== "dashboard"}>
+              <Dashboard onNavigate={handleNavigate} />
+            </div>
           )}
 
-          {(active === "research" || active === "library") && (
-            <Research
-              initialTab={researchTab}
-              onNavigate={handleNavigate}
-            />
+          {(visitedSections.has("research") || visitedSections.has("library")) && (
+            <div hidden={active !== "research" && active !== "library"}>
+              <Research
+                initialTab={researchTab}
+                onNavigate={handleNavigate}
+              />
+            </div>
           )}
 
-          {active === "reports" && <SavedReports />}
+          {visitedSections.has("reports") && (
+            <div hidden={active !== "reports"}>
+              <SavedReports />
+            </div>
+          )}
 
-          {active === "security" && <Security />}
+          {visitedSections.has("security") && (
+            <div hidden={active !== "security"}>
+              <Security />
+            </div>
+          )}
 
-          {active === "evidence" && <EvidenceDrift />}
+          {visitedSections.has("evidence") && (
+            <div hidden={active !== "evidence"}>
+              <EvidenceDrift />
+            </div>
+          )}
         </div>
 
      <PageFooter />

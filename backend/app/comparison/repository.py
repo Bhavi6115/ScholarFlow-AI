@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.database import get_connection
-
+from app.config import settings
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -21,9 +21,15 @@ def _loads(value: Any, fallback: Any) -> Any:
     except (TypeError, ValueError, json.JSONDecodeError):
         return fallback
 
-
 def _ensure_table(connection: Any) -> None:
-    """Create the mixed-comparison table without changing existing tables."""
+    """Ensure the mixed-comparison table exists for the active database."""
+
+    # PostgreSQL tables and indexes are created centrally by init_db().
+    # Avoid executing SQLite-specific AUTOINCREMENT syntax on PostgreSQL.
+    if settings.database_url:
+        return
+
+    # SQLite local-development schema.
     connection.execute(
         """
         CREATE TABLE IF NOT EXISTS uploaded_discovered_comparisons (
@@ -41,6 +47,7 @@ def _ensure_table(connection: Any) -> None:
         )
         """
     )
+
     connection.execute(
         """
         CREATE INDEX IF NOT EXISTS idx_uploaded_discovered_comparisons_created

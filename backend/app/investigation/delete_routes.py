@@ -20,7 +20,7 @@ def _ensure_workspace_visibility_table(connection: Any) -> None:
 
 
 @router.delete("/api/v1/papers/{paper_id}/investigation", status_code=200)
-async def delete_uploaded_paper_investigation(paper_id: int) -> dict[str, object]:
+def delete_uploaded_paper_investigation(paper_id: int) -> dict[str, object]:
     """Delete only a saved investigation; preserve the PDF and Library record."""
     if paper_id <= 0:
         raise HTTPException(status_code=422, detail="Invalid paper identifier.")
@@ -70,7 +70,7 @@ async def delete_uploaded_paper_investigation(paper_id: int) -> dict[str, object
 
 
 @router.get("/api/v1/papers/{paper_id}/investigation/status")
-async def get_uploaded_paper_investigation_status(paper_id: int) -> dict[str, object]:
+def get_uploaded_paper_investigation_status(paper_id: int) -> dict[str, object]:
     if paper_id <= 0:
         raise HTTPException(status_code=422, detail="Invalid paper identifier.")
 
@@ -84,7 +84,7 @@ async def get_uploaded_paper_investigation_status(paper_id: int) -> dict[str, ob
 
 
 @router.get("/api/v1/workspace/uploads/hidden")
-async def get_hidden_workspace_uploads() -> dict[str, list[int]]:
+def get_hidden_workspace_uploads() -> dict[str, list[int]]:
     """Return uploaded paper IDs hidden from Workspace. Library is unaffected."""
     with get_connection() as connection:
         _ensure_workspace_visibility_table(connection)
@@ -96,7 +96,7 @@ async def get_hidden_workspace_uploads() -> dict[str, list[int]]:
 
 
 @router.delete("/api/v1/workspace/uploads/{paper_id}", status_code=200)
-async def remove_upload_from_workspace(paper_id: int) -> dict[str, object]:
+def remove_upload_from_workspace(paper_id: int) -> dict[str, object]:
     """Hide an uploaded paper from Workspace only; retain its file and Library row."""
     if paper_id <= 0:
         raise HTTPException(status_code=422, detail="Invalid paper identifier.")

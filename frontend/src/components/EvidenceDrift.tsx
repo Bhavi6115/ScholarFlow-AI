@@ -17,6 +17,7 @@ import "./EvidenceDrift.css";
 
 import {
   asRecords,
+  invalidateApiCache,
   formatDate,
   getPaperAbstract,
   getPaperAuthors,
@@ -322,7 +323,17 @@ export default function EvidenceDrift() {
   }, []);
 
   useEffect(() => {
+    const handleResearchUpdated = () => {
+      invalidateApiCache();
+      void loadAnalyses(false);
+    };
+
+    window.addEventListener("scholarflow:research-updated", handleResearchUpdated);
     void loadAnalyses();
+
+    return () => {
+      window.removeEventListener("scholarflow:research-updated", handleResearchUpdated);
+    };
   }, [loadAnalyses]);
 
   const leftPaper = useMemo(() => analysedPapers.find((item) => item.paperId === leftId) || null, [analysedPapers, leftId]);

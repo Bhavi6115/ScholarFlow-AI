@@ -142,7 +142,7 @@ async def investigate_paper(paper_id: int) -> dict[str, Any]:
 
 
 @app.get("/api/v1/papers/{paper_id}/investigation")
-async def get_paper_investigation_history(
+def get_paper_investigation_history(
     paper_id: int,
 ) -> dict[str, Any]:
     """
@@ -388,7 +388,7 @@ async def start_autonomous_agent(
     "/api/v1/agent/runs/{run_id}",
     response_model=AgentRunDetail,
 )
-async def get_agent_run(
+def get_agent_run(
     run_id: int,
 ) -> AgentRunDetail:
     return _agent_run_detail(run_id)
@@ -398,7 +398,7 @@ async def get_agent_run(
     "/api/v1/agent/runs/{run_id}/events",
     response_model=list[AgentEventOut],
 )
-async def get_agent_run_events(
+def get_agent_run_events(
     run_id: int,
 ) -> list[AgentEventOut]:
 
@@ -415,7 +415,7 @@ async def get_agent_run_events(
     "/api/v1/agent/runs/{run_id}/cancel",
     response_model=AgentCancelResponse,
 )
-async def cancel_agent_run(
+def cancel_agent_run(
     run_id: int,
 ) -> AgentCancelResponse:
 
@@ -463,7 +463,7 @@ async def cancel_agent_run(
     "/api/v1/papers",
     response_model=PaperListResponse,
 )
-async def get_papers(
+def get_papers(
     topic: str | None = Query(
         default=None,
         min_length=2,
@@ -554,7 +554,7 @@ async def upload_paper(
 @app.get(
     "/api/v1/papers/{paper_id}/document",
 )
-async def get_paper_document(
+def get_paper_document(
     paper_id: int,
 ) -> dict[str, Any]:
 
@@ -577,7 +577,7 @@ async def get_paper_document(
     "/api/v1/runs",
     response_model=list[ResearchRunOut],
 )
-async def get_runs(
+def get_runs(
     limit: int = Query(
         default=20,
         ge=1,
@@ -592,7 +592,7 @@ async def get_runs(
     "/api/v1/runs/{run_id}",
     response_model=ResearchExecutionResponse,
 )
-async def get_run_detail(
+def get_run_detail(
     run_id: int,
 ) -> ResearchExecutionResponse:
 
@@ -618,7 +618,7 @@ async def get_run_detail(
     "/api/v1/comparisons",
     response_model=list[dict[str, Any]],
 )
-async def get_saved_comparisons(
+def get_saved_comparisons(
     limit: int = Query(
         default=50,
         ge=1,
@@ -633,7 +633,7 @@ async def get_saved_comparisons(
     "/api/v1/comparisons/{comparison_id}",
     response_model=dict[str, Any],
 )
-async def get_saved_comparison(
+def get_saved_comparison(
     comparison_id: int,
 ) -> dict[str, Any]:
 
@@ -653,7 +653,7 @@ async def get_saved_comparison(
     response_model=dict[str, Any],
     status_code=201,
 )
-async def create_saved_comparison(
+def create_saved_comparison(
     request: SavedPaperComparisonCreate,
 ) -> dict[str, Any]:
 
@@ -680,7 +680,7 @@ async def create_saved_comparison(
 @app.delete(
     "/api/v1/comparisons/{comparison_id}",
 )
-async def remove_saved_comparison(
+def remove_saved_comparison(
     comparison_id: int,
 ) -> dict[str, Any]:
 
@@ -705,7 +705,7 @@ async def remove_saved_comparison(
 @app.delete(
     "/api/v1/analyses/{paper_id}",
 )
-async def remove_paper_analysis(
+def remove_paper_analysis(
     paper_id: int,
 ) -> dict[str, Any]:
 
@@ -727,7 +727,7 @@ async def remove_paper_analysis(
 @app.delete(
     "/api/v1/papers/{paper_id}",
 )
-async def remove_library_paper(
+def remove_library_paper(
     paper_id: int,
 ) -> dict[str, Any]:
 

@@ -16,6 +16,7 @@ import {
 
 import {
   asRecords,
+  invalidateApiCache,
   formatDate,
   getPaperAuthors,
   getPaperTitle,
@@ -70,8 +71,8 @@ export default function SavedReports() {
   useEffect(() => {
     let alive = true;
 
-    async function load() {
-      setLoadingList(true);
+    async function load(selectLatest = false, showSpinner = true) {
+      if (showSpinner) setLoadingList(true);
 
       try {
         const response = await getRunHistory(100);
@@ -88,7 +89,7 @@ export default function SavedReports() {
         setRuns(items);
 
         setSelectedId((current) => {
-          if (current && items.some((item) => Number(item.id) === current)) {
+          if (!selectLatest && current && items.some((item) => Number(item.id) === current)) {
             return current;
           }
 
@@ -109,10 +110,17 @@ export default function SavedReports() {
       }
     }
 
+    const handleResearchUpdated = () => {
+      invalidateApiCache("/api/v1/runs");
+      void load(true, false);
+    };
+
+    window.addEventListener("scholarflow:research-updated", handleResearchUpdated);
     void load();
 
     return () => {
       alive = false;
+      window.removeEventListener("scholarflow:research-updated", handleResearchUpdated);
     };
   }, []);
 
