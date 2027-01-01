@@ -707,7 +707,7 @@ ScholarFlow AI aims to make academic research more organised, connected and evid
 
 From the first research question to the investigation of individual papers and the comparison of evolving evidence, the goal is to give researchers one consistent environment for managing their research journey.
 
-**Discover literature. Understand studies. Compare evidence. Track research progress.**
+**Discover literature. Understand studies. Compare evidences. Track research progress.**
 
 ---
 
