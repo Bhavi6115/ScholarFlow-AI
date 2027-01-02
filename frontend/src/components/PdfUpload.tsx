@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { FileText, FileUp, Loader2, UploadCloud, X } from "lucide-react";
+import { apiRequest } from "@/lib/api";
 
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_URL ||
@@ -86,18 +87,11 @@ export default function UploadPaper({ onUploaded }: Props) {
     try {
       const formData = new FormData();
       formData.append("file", selectedFile);
-      const response = await fetch(`${API_BASE}/api/v1/papers/upload`, {
+      const uploaded = await apiRequest<UploadResponse>("/api/v1/papers/upload", {
         method: "POST",
         body: formData,
         headers: { Accept: "application/json" },
       });
-      const payload = await response.json().catch(() => ({}));
-
-      if (!response.ok) {
-        throw new Error(String(payload?.detail || payload?.message || `Upload failed (${response.status}).`));
-      }
-
-      const uploaded = payload as UploadResponse;
       setSuccess(`${uploaded.title || uploaded.filename || selectedFile.name} was uploaded successfully.`);
       setSelectedFile(null);
       await onUploaded?.(uploaded);

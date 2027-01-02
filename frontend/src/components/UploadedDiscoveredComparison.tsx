@@ -1,6 +1,6 @@
 "use client";
 
-import { cachedGet, invalidateApiCache } from "@/lib/api";
+import { apiRequest as authenticatedApiRequest, cachedGet, invalidateApiCache } from "@/lib/api";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -42,46 +42,10 @@ type MixedComparison = {
   created_at: string;
 };
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL ||
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  "http://127.0.0.1:8000"
-).replace(/\/$/, "");
-
 async function apiRequest<T>(path: string, options: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      Accept: "application/json",
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
-    },
-    cache: "no-store",
-  });
-
-  const text = await response.text();
-  let body: any = null;
-  if (text) {
-    try {
-      body = JSON.parse(text);
-    } catch {
-      body = text;
-    }
-  }
-
-  if (!response.ok) {
-    const message =
-      typeof body === "object" && body
-        ? body.detail || body.message || `Request failed (${response.status}).`
-        : body || `Request failed (${response.status}).`;
-    throw new Error(String(message));
-  }
-  if (options.method && options.method.toUpperCase() !== "GET") {
-    invalidateApiCache();
-  }
-
-  return body as T;
+  return authenticatedApiRequest<T>(path, options);
 }
+
 
 function authorsLabel(authors: unknown): string {
   if (Array.isArray(authors)) {

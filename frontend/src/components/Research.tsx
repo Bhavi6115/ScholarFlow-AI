@@ -27,6 +27,7 @@ import "./ResearchWorkspace.css";
 import UploadPaper from "./PdfUpload";
 import UploadedDiscoveredComparison from "./UploadedDiscoveredComparison";
 import {
+  apiRequest,
   asRecords,
   invalidateApiCache,
   cancelAgentRun,
@@ -69,11 +70,7 @@ function readHiddenWorkspacePaperIds(): Set<string> {
   }
 }
 
-const API_BASE = (
-  process.env.NEXT_PUBLIC_API_URL ||
-  process.env.NEXT_PUBLIC_API_BASE_URL ||
-  "http://127.0.0.1:8000"
-).replace(/\/$/, "");
+
 
 const stages = [
   { id: "orchestrator", label: "Starting your inquiry", description: "Preparing your research session" },
@@ -129,22 +126,13 @@ function recordId(record: AnyRecord): string {
 }
 
 async function requestDelete(path: string): Promise<void> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    method: "DELETE",
-    headers: { Accept: "application/json" },
-  });
-
-  if (!response.ok) {
-    let message = `Request failed (${response.status}).`;
-    try {
-      const body = await response.json();
-      message = body.detail || body.message || message;
-    } catch {
-      // Keep the readable HTTP error when the server returns no JSON body.
-    }
-    throw new Error(message);
-  }
+  await apiRequest<void>(path, { method: "DELETE" });
 }
+
+async function requestJson<T = AnyRecord>(path: string, init?: RequestInit): Promise<T> {
+  return apiRequest<T>(path, init);
+}
+
 
 function isUploadedPaper(paper: AnyRecord): boolean {
   const values = [
@@ -165,22 +153,7 @@ function isUploadedPaper(paper: AnyRecord): boolean {
   );
 }
 
-async function requestJson<T = AnyRecord>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      ...(init?.headers || {}),
-    },
-  });
 
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const message = body?.detail || body?.message || `Request failed (${response.status}).`;
-    throw new Error(String(message));
-  }
-  return body as T;
-}
 
 function unwrapInvestigation(value: AnyRecord): AnyRecord {
   const candidates = [value?.investigation, value?.analysis, value?.result, value?.data];

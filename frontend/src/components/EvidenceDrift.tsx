@@ -186,8 +186,13 @@ export default function EvidenceDrift() {
     try {
       const historyResponse = await getRunHistory(50);
       const runs = asRecords(historyResponse, ["runs", "items", "results", "data"]);
-      const runIds = [...new Set(runs.map((run) => getRunId(run)).filter(Boolean))].slice(0, 35);
-
+      const runIds = [
+  ...new Set(
+    runs
+      .map((run) => getRunId(run))
+      .filter((id): id is string => typeof id === "string" && id.length > 0)
+  ),
+].slice(0, 35);
       const details = await Promise.allSettled(runIds.map((id) => getRunDetail(id)));
       const libraryResponse = await getPaperLibrary(200, 0).catch(() => null);
       const libraryPapers = libraryResponse ? asRecords(libraryResponse, ["papers", "items", "results", "data"]) : [];

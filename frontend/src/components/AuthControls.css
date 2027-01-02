@@ -1,0 +1,132 @@
+.auth-account-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin: -8px 0 16px;
+  position: relative;
+  z-index: 5;
+}
+
+.auth-account-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 100%;
+  padding: 7px 9px 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-soft);
+  color: var(--text-secondary);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+
+.auth-account-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: var(--teal);
+  box-shadow: 0 0 0 4px rgba(82, 227, 207, 0.1);
+}
+
+.auth-account-email {
+  max-width: min(34vw, 260px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+
+.auth-signout-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 12px;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.auth-signout-button:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.auth-signout-error {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  color: var(--red);
+  font-size: 11px;
+}
+
+.auth-status-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.auth-status-card {
+  width: min(100%, 380px);
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+.auth-status-card strong {
+  display: block;
+  margin-top: 12px;
+  font-size: 16px;
+}
+
+.auth-status-card p {
+  margin: 8px 0 0;
+  color: var(--text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.auth-status-mark {
+  display: inline-grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 14px;
+  background: rgba(82, 227, 207, 0.12);
+  color: var(--teal);
+  font-size: 18px;
+  font-weight: 800;
+}
+
+.auth-loading-line {
+  display: block;
+  width: 100%;
+  height: 3px;
+  margin-top: 22px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--border);
+}
+
+.auth-loading-line::after {
+  content: "";
+  display: block;
+  width: 35%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--teal);
+  animation: auth-loading 1.2s ease-in-out infinite;
+}
+
+@keyframes auth-loading {
+  from { transform: translateX(-110%); }
+  to { transform: translateX(310%); }
+}

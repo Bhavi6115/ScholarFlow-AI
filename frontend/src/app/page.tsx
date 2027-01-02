@@ -11,6 +11,8 @@ import Security from "@/components/Security";
 import EvidenceDrift from "@/components/EvidenceDrift";
 import SavedReports from "@/components/SavedReports";
 import PageFooter from "@/components/PageFooter";
+import AuthGate from "@/components/AuthGate";
+import AuthAccountButton from "@/components/AuthAccountButton";
 type ResearchTab = "workspace" | "library";
 
 const pageDetails: Record<
@@ -90,7 +92,8 @@ export default function Home() {
   const details = pageDetails[active];
 
   return (
-    <main
+    <AuthGate>
+      <main
       className={`app-shell desk-app-shell ${
         collapsed ? "sidebar-collapsed" : ""
       }`}
@@ -131,6 +134,7 @@ export default function Home() {
             handleNavigate("research")
           }
         />
+        <AuthAccountButton />
 
         <div className="page-content desk-page-content">
           {visitedSections.has("dashboard") && (
@@ -169,6 +173,7 @@ export default function Home() {
 
      <PageFooter />
       </div>
-    </main>
+      </main>
+    </AuthGate>
   );
 }

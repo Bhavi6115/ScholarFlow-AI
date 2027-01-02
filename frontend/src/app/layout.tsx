@@ -2,6 +2,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import "./scholarflow-refresh.css";
+import { AuthProvider } from "@/components/AuthProvider";
 export const metadata: Metadata = {
   title: "ScholarFlow AI | Research Intelligence",
   description:
@@ -22,7 +23,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        <AuthProvider>{children}</AuthProvider>
+      </body>
     </html>
   );
 }

@@ -69,8 +69,18 @@ function getRunTopic(run: ApiRecord): string {
   return String(run.topic || run.research_topic || run.query || "Untitled research investigation");
 }
 
-function getRunDate(run: ApiRecord): unknown {
-  return run.created_at || run.started_at || run.updated_at || run.completed_at;
+function getRunDate(run: ApiRecord): string | number | null {
+  const value =
+    run.created_at ||
+    run.started_at ||
+    run.updated_at ||
+    run.completed_at;
+
+  if (typeof value === "string" || typeof value === "number") {
+    return value;
+  }
+
+  return null;
 }
 
 function failureText(detail: ApiRecord, events: ApiRecord[]): string {

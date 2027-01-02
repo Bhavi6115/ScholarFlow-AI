@@ -5,6 +5,8 @@ import type {
   DriftReportsListResponse,
 } from "@/types/api";
 
+import { getSupabaseBrowserClient } from "@/lib/supabase";
+
 const API_BASE = (
   process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000"
 ).replace(/\/$/, "");
@@ -21,55 +23,57 @@ const apiGetInFlight = new Map<string, Promise<unknown>>();
 export function invalidateApiCache(prefix?: string): void {
   if (!prefix) {
     apiGetCache.clear();
+    apiGetInFlight.clear();
     return;
   }
 
+  const matches = (key: string) => key.startsWith(prefix) || key.includes(`:${prefix}`);
+
   for (const key of apiGetCache.keys()) {
-    if (key.startsWith(prefix)) {
-      apiGetCache.delete(key);
-    }
+    if (matches(key)) apiGetCache.delete(key);
+  }
+  for (const key of apiGetInFlight.keys()) {
+    if (matches(key)) apiGetInFlight.delete(key);
   }
 }
+
 
 export async function cachedGet<T>(
   path: string,
   ttlMs = 20_000
 ): Promise<T> {
-  const cached = apiGetCache.get(path);
+  const {
+    data: { session },
+  } = await getSupabaseBrowserClient().auth.getSession();
+  const cacheKey = `${session?.user.id ?? "anonymous"}:${path}`;
 
+  const cached = apiGetCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value as T;
   }
+  if (cached) apiGetCache.delete(cacheKey);
 
-  if (cached) {
-    apiGetCache.delete(path);
-  }
-
-  const existingRequest = apiGetInFlight.get(path);
-
-  if (existingRequest) {
-    return existingRequest as Promise<T>;
-  }
+  const existingRequest = apiGetInFlight.get(cacheKey);
+  if (existingRequest) return existingRequest as Promise<T>;
 
   const request = apiRequest<T>(path)
     .then((value) => {
-      apiGetCache.set(path, {
+      apiGetCache.set(cacheKey, {
         value,
         expiresAt: Date.now() + ttlMs,
       });
-
       return value;
     })
     .finally(() => {
-      if (apiGetInFlight.get(path) === request) {
-        apiGetInFlight.delete(path);
+      if (apiGetInFlight.get(cacheKey) === request) {
+        apiGetInFlight.delete(cacheKey);
       }
     });
 
-  apiGetInFlight.set(path, request);
-
+  apiGetInFlight.set(cacheKey, request);
   return request;
 }
+
 
 export type ApiRecord = Record<string, any>;
 
@@ -90,12 +94,29 @@ export async function apiRequest<T = any>(
   path: string,
   options: RequestInit = {}
 ): Promise<T> {
+  const supabase = getSupabaseBrowserClient();
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+
+  if (sessionError) {
+    throw new Error(`Could not read your sign-in session: ${sessionError.message}`);
+  }
+
+  const headers = new Headers(options.headers);
+  const isFormData =
+    typeof FormData !== "undefined" && options.body instanceof FormData;
+  if (options.body && !isFormData && !headers.has("Content-Type")) {
+    headers.set("Content-Type", "application/json");
+  }
+  if (session?.access_token) {
+    headers.set("Authorization", `Bearer ${session.access_token}`);
+  }
+
   const response = await fetch(`${API_BASE}${path}`, {
     ...options,
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...options.headers,
-    },
+    headers,
     cache: "no-store",
   });
 
@@ -115,7 +136,6 @@ export async function apiRequest<T = any>(
       typeof data === "object" && data
         ? data.detail || data.message || data.error || JSON.stringify(data)
         : data || `Request failed with status ${response.status}`;
-
     throw new Error(String(message));
   }
 
@@ -125,6 +145,7 @@ export async function apiRequest<T = any>(
 
   return data as T;
 }
+
 
 export function asRecord(value: any): ApiRecord {
   if (value && typeof value === "object" && !Array.isArray(value)) {
